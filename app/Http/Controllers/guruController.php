@@ -135,9 +135,8 @@ class guruController extends Controller
                 ->get();
 
             $fileName = 'Data_Siswa_' . str_replace(' ', '_', $kelas->name) . '.xlsx';
-
         } else {
-            $guruId = auth()->id();
+            $guruId = auth::id();
 
             // Jika token TIDAK ADA => export semua siswa dari semua kelas
             $siswa = DB::table('teacher_classes')
@@ -352,17 +351,13 @@ class guruController extends Controller
     {
         $idGuru = Auth::id();
 
-        // Ambil semua kelas yang diajar guru
         $kelas = DB::table('classes')
             ->join('teacher_classes', 'classes.id', '=', 'teacher_classes.id_class')
             ->where('teacher_classes.id_teacher', $idGuru)
             ->select('classes.*')
             ->get();
 
-        // Kelompokkan subject berdasarkan kelas, sambil mengambil creator_name
         $data = $kelas->map(function ($k) {
-
-            // tambahkan representasi human-readable untuk semester
             $semesterHuman = ($k->semester === 'odd') ? 'Ganjil' : (($k->semester === 'even') ? 'Genap' : $k->semester);
 
             $subjects = DB::table('subject')
@@ -373,7 +368,14 @@ class guruController extends Controller
                     'users.name as creator_name'
                 )
                 ->orderBy('subject.name', 'asc')
-                ->get();
+                ->get()
+                ->map(function ($sub) {
+                    $sub->topics = DB::table('topics')
+                        ->where('id_subject', $sub->id)
+                        ->orderBy('title', 'asc')
+                        ->get();
+                    return $sub;
+                });
 
             return (object) [
                 'kelas' => (object) array_merge((array) $k, ['semester_human' => $semesterHuman]),
@@ -541,25 +543,25 @@ class guruController extends Controller
             $semester = $subject && $subject->classes ? $subject->classes->semester : null;
 
             foreach ($topic->activities as $a) {
-    $rows->push((object) [
-        'id' => $a->id,
-        'title' => $a->title,
-        'deadline' => $a->deadline,
-        'kkm' => $a->kkm,
-        'addaptive' => $a->addaptive,
-        'topic_id' => $topic->id,
-        'topic_title' => $topic->title,
-        'subject_name' => $subject->name ?? null,
-        'class_name' => $className,
-        'semester' => $semester,
-        'durasi_pengerjaan' => $a->durasi_pengerjaan,
-        'created_at' => $a->created_at,
-        'is_group_activity' => $a->is_group_activity,
-        'evaluation_mode' => $a->evaluation_mode,   
-    ]);
-    // Urutkan dari aktivitas yang paling baru dibuat
-$rows = $rows->sortByDesc('created_at')->values();
-}
+                $rows->push((object) [
+                    'id' => $a->id,
+                    'title' => $a->title,
+                    'deadline' => $a->deadline,
+                    'kkm' => $a->kkm,
+                    'addaptive' => $a->addaptive,
+                    'topic_id' => $topic->id,
+                    'topic_title' => $topic->title,
+                    'subject_name' => $subject->name ?? null,
+                    'class_name' => $className,
+                    'semester' => $semester,
+                    'durasi_pengerjaan' => $a->durasi_pengerjaan,
+                    'created_at' => $a->created_at,
+                    'is_group_activity' => $a->is_group_activity,
+                    'evaluation_mode' => $a->evaluation_mode,
+                ]);
+                // Urutkan dari aktivitas yang paling baru dibuat
+                $rows = $rows->sortByDesc('created_at')->values();
+            }
         }
 
         if ($rows->isEmpty()) {
@@ -620,119 +622,119 @@ $rows = $rows->sortByDesc('created_at')->values();
     /**
      * Menyimpan aktivitas baru.
      */
-   public function simpanAktivitas(Request $request)
-{
-    $request->validate([
-        // =========================
-        // DATA UTAMA
-        // =========================
-        'title' => ['required', 'string', 'min:3', 'max:255'],
+    public function simpanAktivitas(Request $request)
+    {
+        $request->validate([
+            // =========================
+            // DATA UTAMA
+            // =========================
+            'title' => ['required', 'string', 'min:3', 'max:255'],
 
-        'deadline' => ['required', 'date', 'after:now'],
+            'deadline' => ['required', 'date', 'after:now'],
 
-        'id_topic' => ['required', 'exists:topics,id'],
+            'id_topic' => ['required', 'exists:topics,id'],
 
-        'addaptive' => ['required', 'in:yes,no'],
+            'addaptive' => ['required', 'in:yes,no'],
 
-        'durasi_pengerjaan' => ['required', 'integer', 'min:1'],
+            'durasi_pengerjaan' => ['required', 'integer', 'min:1'],
 
-        'kkm' => ['required', 'integer', 'min:0', 'max:100'],
+            'kkm' => ['required', 'integer', 'min:0', 'max:100'],
 
-        'is_group_activity' => ['required', 'in:yes,no'],
+            'is_group_activity' => ['required', 'in:yes,no'],
 
-        // =========================
-        // MODE EVALUASI
-        // =========================
-        'evaluation_mode' => ['required', 'in:mode1,mode2'],
+            // =========================
+            // MODE EVALUASI
+            // =========================
+            'evaluation_mode' => ['required', 'in:mode1,mode2'],
 
-        // =========================
-        // MODE 2
-        // =========================
-        'jumlah_soal' => ['nullable', 'integer', 'min:1', 'max:100'],
+            // =========================
+            // MODE 2
+            // =========================
+            'jumlah_soal' => ['nullable', 'integer', 'min:1', 'max:100'],
 
-        'mode2_question_types' => ['nullable', 'array'],
+            'mode2_question_types' => ['nullable', 'array'],
 
-        'mode2_question_types.*' => [
-            'in:MultipleChoice,ShortAnswer'
-        ],
+            'mode2_question_types.*' => [
+                'in:MultipleChoice,ShortAnswer'
+            ],
 
-        'mode2_random_questions' => ['nullable', 'boolean'],
+            'mode2_random_questions' => ['nullable', 'boolean'],
 
-        'mode2_random_order' => ['nullable', 'boolean'],
+            'mode2_random_order' => ['nullable', 'boolean'],
 
-        'mode2_question_source' => ['nullable', 'string', 'max:255'],
+            'mode2_question_source' => ['nullable', 'string', 'max:255'],
 
-    ], [
-        'title.required' => 'Judul aktivitas wajib diisi.',
+        ], [
+            'title.required' => 'Judul aktivitas wajib diisi.',
 
-        'deadline.required' => 'Deadline wajib diisi.',
+            'deadline.required' => 'Deadline wajib diisi.',
 
-        'deadline.after' => 'Deadline harus lebih dari waktu sekarang.',
+            'deadline.after' => 'Deadline harus lebih dari waktu sekarang.',
 
-        'id_topic.required' => 'Topik wajib dipilih.',
+            'id_topic.required' => 'Topik wajib dipilih.',
 
-        'durasi_pengerjaan.required' => 'Durasi pengerjaan wajib diisi.',
+            'durasi_pengerjaan.required' => 'Durasi pengerjaan wajib diisi.',
 
-        'kkm.required' => 'KKM wajib diisi.',
+            'kkm.required' => 'KKM wajib diisi.',
 
-        'evaluation_mode.required' => 'Mode evaluasi wajib dipilih.',
-    ]);
-
-
-    Activity::create([
-        // =========================
-        // DATA UTAMA
-        // =========================
-        'title' => $request->title,
-
-        'deadline' => $request->deadline,
-
-        'id_topic' => $request->id_topic,
-
-        'addaptive' => $request->addaptive,
-
-        'durasi_pengerjaan' => $request->durasi_pengerjaan,
-
-        'kkm' => $request->kkm,
-
-        'is_group_activity' => $request->is_group_activity,
+            'evaluation_mode.required' => 'Mode evaluasi wajib dipilih.',
+        ]);
 
 
-        // =========================
-        // MODE EVALUASI
-        // =========================
-        'evaluation_mode' => $request->evaluation_mode,
+        Activity::create([
+            // =========================
+            // DATA UTAMA
+            // =========================
+            'title' => $request->title,
+
+            'deadline' => $request->deadline,
+
+            'id_topic' => $request->id_topic,
+
+            'addaptive' => $request->addaptive,
+
+            'durasi_pengerjaan' => $request->durasi_pengerjaan,
+
+            'kkm' => $request->kkm,
+
+            'is_group_activity' => $request->is_group_activity,
 
 
-        // =========================
-        // MODE 2
-        // =========================
-        'jumlah_soal' => $request->evaluation_mode === 'mode2'
-            ? ($request->jumlah_soal ?? 10)
-            : null,
-
-        'mode2_question_types' => $request->evaluation_mode === 'mode2'
-            ? ($request->mode2_question_types ?? [])
-            : null,
-
-        'mode2_random_questions' => $request->evaluation_mode === 'mode2'
-            ? $request->boolean('mode2_random_questions')
-            : true,
-
-        'mode2_random_order' => $request->evaluation_mode === 'mode2'
-            ? $request->boolean('mode2_random_order')
-            : true,
-
-        'mode2_question_source' => $request->evaluation_mode === 'mode2'
-            ? ($request->mode2_question_source ?? 'bank')
-            : null,
-    ]);
+            // =========================
+            // MODE EVALUASI
+            // =========================
+            'evaluation_mode' => $request->evaluation_mode,
 
 
-    return redirect()
-        ->route('guru.aktivitas.tampil')
-        ->with('success', 'Aktivitas berhasil ditambahkan.');
-}
+            // =========================
+            // MODE 2
+            // =========================
+            'jumlah_soal' => $request->evaluation_mode === 'mode2'
+                ? ($request->jumlah_soal ?? 10)
+                : null,
+
+            'mode2_question_types' => $request->evaluation_mode === 'mode2'
+                ? ($request->mode2_question_types ?? [])
+                : null,
+
+            'mode2_random_questions' => $request->evaluation_mode === 'mode2'
+                ? $request->boolean('mode2_random_questions')
+                : true,
+
+            'mode2_random_order' => $request->evaluation_mode === 'mode2'
+                ? $request->boolean('mode2_random_order')
+                : true,
+
+            'mode2_question_source' => $request->evaluation_mode === 'mode2'
+                ? ($request->mode2_question_source ?? 'bank')
+                : null,
+        ]);
+
+
+        return redirect()
+            ->route('guru.aktivitas.tampil')
+            ->with('success', 'Aktivitas berhasil ditambahkan.');
+    }
 
 
 
@@ -740,46 +742,46 @@ $rows = $rows->sortByDesc('created_at')->values();
      * Mengubah data aktivitas.
      */
     public function ubahAktivitas(Request $request, $id)
-{
-    $request->validate([
-        'title' => ['required', 'string', 'max:255'],
+    {
+        $request->validate([
+            'title' => ['required', 'string', 'max:255'],
 
-        'deadline' => ['nullable', 'date'],
+            'deadline' => ['nullable', 'date'],
 
-        'id_topic' => ['required', 'exists:topics,id'],
+            'id_topic' => ['required', 'exists:topics,id'],
 
-        'addaptive' => ['required', 'in:yes,no'],
+            'addaptive' => ['required', 'in:yes,no'],
 
-        'durasi_pengerjaan' => ['nullable', 'integer', 'min:1'],
+            'durasi_pengerjaan' => ['nullable', 'integer', 'min:1'],
 
-        'kkm' => ['required', 'integer', 'min:0', 'max:100'],
+            'kkm' => ['required', 'integer', 'min:0', 'max:100'],
 
-        'is_group_activity' => ['required', 'in:yes,no'],
-    ]);
+            'is_group_activity' => ['required', 'in:yes,no'],
+        ]);
 
-    $aktivitas = Activity::findOrFail($id);
+        $aktivitas = Activity::findOrFail($id);
 
-    $aktivitas->update([
-        'title' => $request->title,
+        $aktivitas->update([
+            'title' => $request->title,
 
-        'deadline' => $request->deadline,
+            'deadline' => $request->deadline,
 
-        // INI YANG SEBELUMNYA HILANG
-        'id_topic' => $request->id_topic,
+            // INI YANG SEBELUMNYA HILANG
+            'id_topic' => $request->id_topic,
 
-        'addaptive' => $request->addaptive,
+            'addaptive' => $request->addaptive,
 
-        'kkm' => $request->kkm,
+            'kkm' => $request->kkm,
 
-        'durasi_pengerjaan' => $request->durasi_pengerjaan ?? null,
+            'durasi_pengerjaan' => $request->durasi_pengerjaan ?? null,
 
-        'is_group_activity' => $request->is_group_activity,
-    ]);
+            'is_group_activity' => $request->is_group_activity,
+        ]);
 
-    return redirect()
-        ->route('guru.aktivitas.tampil')
-        ->with('success', 'Aktivitas berhasil diperbarui.');
-}
+        return redirect()
+            ->route('guru.aktivitas.tampil')
+            ->with('success', 'Aktivitas berhasil diperbarui.');
+    }
 
     /**
      * Menghapus aktivitas.
@@ -857,13 +859,10 @@ $rows = $rows->sortByDesc('created_at')->values();
             'subjects' => $subjects
         ]);
     }
-
-
     public function editTopikSoal(Request $request, $id)
     {
         $guruId = Auth::id();
 
-        // temukan soal (pastikan owner adalah guru)
         $question = Question::where('id', $id)->where('created_by', $guruId)->first();
         if (!$question) {
             return response()->json(['success' => false, 'message' => 'Soal tidak ditemukan atau bukan milik Anda.'], 404);
@@ -871,107 +870,30 @@ $rows = $rows->sortByDesc('created_at')->values();
 
         $payload = $request->json()->all();
 
-        // =====================================================
-// 1. JIKA MEMBUAT TOPIK BARU
-// =====================================================
-// topic_title memiliki prioritas lebih tinggi daripada id_topic.
-// Jadi walaupun dropdown topik lama masih terpilih,
-// selama guru mengisi judul topik baru, sistem akan membuat topik baru.
+        if (empty($payload['id_topic'])) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Silakan pilih topik terlebih dahulu.'
+            ], 422);
+        }
 
-if (!empty($payload['topic_title']) && !empty($payload['id_subject'])) {
+        $topic = Topic::find(intval($payload['id_topic']));
+        if (!$topic) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Topik tidak ditemukan.'
+            ], 404);
+        }
 
-    $title = trim($payload['topic_title']);
-    $idSubject = intval($payload['id_subject']);
+        $question->id_topic = $topic->id;
+        $question->save();
 
-    // Pastikan mata pelajaran benar-benar ada
-    $subject = DB::table('subject')
-        ->where('id', $idSubject)
-        ->first();
-
-    if (!$subject) {
         return response()->json([
-            'success' => false,
-            'message' => 'Mata pelajaran tidak ditemukan.'
-        ], 404);
+            'success' => true,
+            'id_topic' => $topic->id,
+            'title' => $topic->title
+        ]);
     }
-
-    // Pastikan guru mengajar kelas dari mata pelajaran tersebut
-    $kelasId = $subject->id_class;
-
-    $teaches = DB::table('teacher_classes')
-        ->where('id_teacher', $guruId)
-        ->where('id_class', $kelasId)
-        ->exists();
-
-    if (!$teaches) {
-        return response()->json([
-            'success' => false,
-            'message' => 'Anda tidak memiliki hak untuk membuat topik pada mata pelajaran ini.'
-        ], 403);
-    }
-
-    // Cari topik dengan nama yang sama pada mata pelajaran tersebut.
-    // Jika belum ada, buat baru.
-    $topic = Topic::firstOrCreate(
-        [
-            'title' => $title,
-            'id_subject' => $idSubject
-        ],
-        [
-            'created_by' => $guruId
-        ]
-    );
-
-    // Hubungkan soal dengan topik tersebut
-    $question->id_topic = $topic->id;
-    $question->save();
-
-    return response()->json([
-        'success' => true,
-        'created_new_topic' => true,
-        'id_topic' => $topic->id,
-        'title' => $topic->title
-    ]);
-}
-
-
-// =====================================================
-// 2. JIKA MEMILIH TOPIK YANG SUDAH ADA
-// =====================================================
-
-if (!empty($payload['id_topic'])) {
-
-    $idTopic = intval($payload['id_topic']);
-
-    $topic = Topic::find($idTopic);
-
-    if (!$topic) {
-        return response()->json([
-            'success' => false,
-            'message' => 'Topik tidak ditemukan.'
-        ], 404);
-    }
-
-    $question->id_topic = $topic->id;
-    $question->save();
-
-    return response()->json([
-        'success' => true,
-        'created_new_topic' => false,
-        'id_topic' => $topic->id,
-        'title' => $topic->title
-    ]);
-}
-
-
-return response()->json([
-    'success' => false,
-    'message' => 'Silakan pilih topik atau isi judul topik baru.'
-], 422);
-
-        return response()->json(['success' => false, 'message' => 'Payload tidak valid.'], 422);
-    }
-
 
 
     // 🔹 Halaman tambah soal
@@ -1025,102 +947,102 @@ return response()->json([
 
     // simpan soal baru
     public function simpanSoal(Request $request)
-{
-    $request->validate([
-        'type' => 'required|in:MultipleChoice,ShortAnswer,Essay',
-        'question_text' => 'required|string',
-        'difficulty' => 'nullable|in:mudah,sedang,sulit',
-        'id_topic' => 'nullable|exists:topics,id',
-        'new_topic_title' => 'nullable|string|max:255',
-        'new_topic_subject' => 'nullable|exists:subject,id',
-    ]);
+    {
+        $request->validate([
+            'type' => 'required|in:MultipleChoice,ShortAnswer,Essay',
+            'question_text' => 'required|string',
+            'difficulty' => 'nullable|in:mudah,sedang,sulit',
+            'id_topic' => 'required|exists:topics,id',
+        ], [
+            'id_topic.required' => 'Topik wajib dipilih.',
+        ]);
 
-    // ===== Tentukan id_topic final: pakai yang sudah ada, atau buat topik baru =====
-    $idTopic = $request->id_topic ?: null;
+        // ===== Tentukan id_topic final: pakai yang sudah ada, atau buat topik baru =====
+        $idTopic = $request->id_topic ?: null;
 
-    if (!$idTopic && $request->filled('new_topic_title')) {
-        if (!$request->filled('new_topic_subject')) {
-            return back()->withErrors(['new_topic_subject' => 'Pilih Mata Pelajaran untuk topik baru.'])->withInput();
-        }
+        if (!$idTopic && $request->filled('new_topic_title')) {
+            if (!$request->filled('new_topic_subject')) {
+                return back()->withErrors(['new_topic_subject' => 'Pilih Mata Pelajaran untuk topik baru.'])->withInput();
+            }
 
-        $subject = DB::table('subject')->where('id', $request->new_topic_subject)->first();
-        if (!$subject) {
-            return back()->withErrors(['new_topic_subject' => 'Mata pelajaran tidak ditemukan.'])->withInput();
-        }
+            $subject = DB::table('subject')->where('id', $request->new_topic_subject)->first();
+            if (!$subject) {
+                return back()->withErrors(['new_topic_subject' => 'Mata pelajaran tidak ditemukan.'])->withInput();
+            }
 
-        $teaches = DB::table('teacher_classes')
-            ->where('id_teacher', Auth::id())
-            ->where('id_class', $subject->id_class)
-            ->exists();
+            $teaches = DB::table('teacher_classes')
+                ->where('id_teacher', Auth::id())
+                ->where('id_class', $subject->id_class)
+                ->exists();
 
-        if (!$teaches) {
-            return back()->withErrors(['new_topic_subject' => 'Anda tidak berwenang membuat topik pada mata pelajaran ini.'])->withInput();
-        }
+            if (!$teaches) {
+                return back()->withErrors(['new_topic_subject' => 'Anda tidak berwenang membuat topik pada mata pelajaran ini.'])->withInput();
+            }
 
-        $topic = Topic::firstOrCreate(
-            [
-                'title' => trim($request->new_topic_title),
-                'id_subject' => $request->new_topic_subject,
-            ],
-            [
-                'created_by' => Auth::id(),
-            ]
-        );
-
-        $idTopic = $topic->id;
-    }
-
-    if (!$idTopic) {
-        return back()->withErrors(['id_topic' => 'Topik wajib dipilih atau dibuat.'])->withInput();
-    }
-
-    $questionData = [
-        'text' => $request->question_text,
-        'URL' => $request->question_url ?? null,
-    ];
-
-    if ($request->hasFile('question_image')) {
-        $f = $request->file('question_image');
-        $path = $f->store('public/question_images');
-        $questionData['URL'] = \Storage::url($path);
-    }
-
-    $mcOption = null;
-    $saAnswer = null;
-    $mcAnswer = null;
-
-    if ($request->type === 'MultipleChoice') {
-        $options = [];
-        $texts = $request->input('option_text', []);
-        $urls = $request->input('option_url', []);
-        foreach ($texts as $index => $text) {
-            $label = chr(97 + $index);
-            $options[] = [
-                $label => [
-                    'teks' => $text ?? '',
-                    'url' => $urls[$index] ?? null
+            $topic = Topic::firstOrCreate(
+                [
+                    'title' => trim($request->new_topic_title),
+                    'id_subject' => $request->new_topic_subject,
+                ],
+                [
+                    'created_by' => Auth::id(),
                 ]
-            ];
+            );
+
+            $idTopic = $topic->id;
         }
-        $mcOption = !empty($options) ? json_encode($options) : null;
-        $mcAnswer = $request->mc_answer ?? null;
-    } else {
-        $saAnswer = $request->input('sa_answer') ? json_encode(array_values(array_filter($request->input('sa_answer')))) : null;
+
+        if (!$idTopic) {
+            return back()->withErrors(['id_topic' => 'Topik wajib dipilih atau dibuat.'])->withInput();
+        }
+
+        $questionData = [
+            'text' => $request->question_text,
+            'URL' => $request->question_url ?? null,
+        ];
+
+        if ($request->hasFile('question_image')) {
+            $f = $request->file('question_image');
+            $path = $f->store('public/question_images');
+            $questionData['URL'] = Storage::url($path);
+        }
+
+        $mcOption = null;
+        $saAnswer = null;
+        $mcAnswer = null;
+
+        if ($request->type === 'MultipleChoice') {
+            $options = [];
+            $texts = $request->input('option_text', []);
+            $urls = $request->input('option_url', []);
+            foreach ($texts as $index => $text) {
+                $label = chr(97 + $index);
+                $options[] = [
+                    $label => [
+                        'teks' => $text ?? '',
+                        'url' => $urls[$index] ?? null
+                    ]
+                ];
+            }
+            $mcOption = !empty($options) ? json_encode($options) : null;
+            $mcAnswer = $request->mc_answer ?? null;
+        } else {
+            $saAnswer = $request->input('sa_answer') ? json_encode(array_values(array_filter($request->input('sa_answer')))) : null;
+        }
+
+        $question = Question::create([
+            'type' => $request->type,
+            'question' => json_encode($questionData),
+            'MC_option' => $mcOption,
+            'SA_answer' => $saAnswer,
+            'MC_answer' => $mcAnswer,
+            'difficulty' => $request->difficulty ?? 'sedang',
+            'id_topic' => $idTopic,
+            'created_by' => Auth::id(),
+        ]);
+
+        return back()->with('success', 'Soal berhasil disimpan!');
     }
-
-    $question = Question::create([
-        'type' => $request->type,
-        'question' => json_encode($questionData),
-        'MC_option' => $mcOption,
-        'SA_answer' => $saAnswer,
-        'MC_answer' => $mcAnswer,
-        'difficulty' => $request->difficulty ?? 'sedang',
-        'id_topic' => $idTopic,
-        'created_by' => Auth::id(),
-    ]);
-
-    return back()->with('success', 'Soal berhasil disimpan!');
-}
     // 🔹 Edit soal
     public function editSoal($id)
     {
@@ -1183,20 +1105,18 @@ return response()->json([
 
         // Jika tipe multiple choice, validasi minimal struktur
         if ($data->type === 'MultipleChoice') {
-    // MultipleChoice
-    $rules['option_text'] = 'required|array|min:1';
-    $rules['option_text.*'] = 'nullable|string';
-    $rules['option_url.*'] = 'nullable|url';
-    $rules['mc_answer'] = 'required|in:a,b,c,d,e';
-
-} elseif ($data->type === 'ShortAnswer') {
-    // ShortAnswer
-    $rules['sa_answer'] = 'nullable|array';
-    $rules['sa_answer.*'] = 'nullable|string';
-
-} elseif ($data->type === 'Essay') {
-    // Essay tidak membutuhkan kunci jawaban
-}
+            // MultipleChoice
+            $rules['option_text'] = 'required|array|min:1';
+            $rules['option_text.*'] = 'nullable|string';
+            $rules['option_url.*'] = 'nullable|url';
+            $rules['mc_answer'] = 'required|in:a,b,c,d,e';
+        } elseif ($data->type === 'ShortAnswer') {
+            // ShortAnswer
+            $rules['sa_answer'] = 'nullable|array';
+            $rules['sa_answer.*'] = 'nullable|string';
+        } elseif ($data->type === 'Essay') {
+            // Essay tidak membutuhkan kunci jawaban
+        }
 
         $validated = $request->validate($rules);
 
@@ -1251,28 +1171,27 @@ return response()->json([
             $mcOption = json_encode($options);
             $mcAnswer = $request->mc_answer; // validated to be a/b/c/d/e
         } elseif ($data->type === 'ShortAnswer') {
-    // ShortAnswer: remove empty answers and reindex
-    $sa = $request->input('sa_answer', []);
+            // ShortAnswer: remove empty answers and reindex
+            $sa = $request->input('sa_answer', []);
 
-    $filtered = array_values(array_filter(
-        array_map(function ($v) {
-            return is_null($v) ? null : trim((string) $v);
-        }, (array) $sa),
-        function ($v) {
-            return $v !== null && $v !== '';
+            $filtered = array_values(array_filter(
+                array_map(function ($v) {
+                    return is_null($v) ? null : trim((string) $v);
+                }, (array) $sa),
+                function ($v) {
+                    return $v !== null && $v !== '';
+                }
+            ));
+
+            $saAnswer = !empty($filtered)
+                ? json_encode($filtered)
+                : null;
+        } elseif ($data->type === 'Essay') {
+            // Essay tidak menggunakan kunci jawaban
+            $saAnswer = null;
+            $mcAnswer = null;
+            $mcOption = null;
         }
-    ));
-
-    $saAnswer = !empty($filtered)
-        ? json_encode($filtered)
-        : null;
-
-} elseif ($data->type === 'Essay') {
-    // Essay tidak menggunakan kunci jawaban
-    $saAnswer = null;
-    $mcAnswer = null;
-    $mcOption = null;
-}
 
         // Update record
         $data->question = json_encode($questionData);
@@ -1284,7 +1203,6 @@ return response()->json([
         $data->save();
 
         return back()->with('success', 'Soal berhasil diedit!');
-
     }
 
     // 🔹 Hapus soal
@@ -1294,5 +1212,4 @@ return response()->json([
         $data->delete();
         return redirect()->route('tampilanSoal')->with('success', '🗑️ Soal berhasil dihapus!');
     }
-
 }

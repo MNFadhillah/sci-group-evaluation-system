@@ -9,97 +9,54 @@ use Illuminate\Support\Facades\DB;
 
 class SoalController extends Controller
 {
+
   public function showGenerator()
-{
+  {
     $guruId = Auth::id();
 
     $topics = DB::table('topics')
-        ->join('subject', 'topics.id_subject', '=', 'subject.id')
-        ->join('classes', 'subject.id_class', '=', 'classes.id')
-        ->join('teacher_classes', 'classes.id', '=', 'teacher_classes.id_class')
-        ->where('teacher_classes.id_teacher', $guruId)
-        ->where('topics.created_by', $guruId)
-        ->select('topics.id', 'topics.title', 'classes.level as jenjang')
-        ->orderBy('topics.title')
-        ->get();
+      ->join('subject', 'topics.id_subject', '=', 'subject.id')
+      ->join('classes', 'subject.id_class', '=', 'classes.id')
+      ->join('teacher_classes', 'classes.id', '=', 'teacher_classes.id_class')
+      ->where('teacher_classes.id_teacher', $guruId)
+      ->select('topics.id', 'topics.title', 'classes.level as jenjang')
+      ->distinct()
+      ->orderBy('topics.title')
+      ->get();
 
     $jenjangList = DB::table('classes')
-        ->join('teacher_classes', 'classes.id', '=', 'teacher_classes.id_class')
-        ->where('teacher_classes.id_teacher', $guruId)
-        ->select('classes.level')
-        ->distinct()
-        ->orderBy('classes.level')
-        ->pluck('classes.level');
+      ->join('teacher_classes', 'classes.id', '=', 'teacher_classes.id_class')
+      ->where('teacher_classes.id_teacher', $guruId)
+      ->select('classes.level')
+      ->distinct()
+      ->orderBy('classes.level')
+      ->pluck('classes.level');
 
-    $subjects = DB::table('subject')
-        ->join('classes', 'subject.id_class', '=', 'classes.id')
-        ->join('teacher_classes', 'classes.id', '=', 'teacher_classes.id_class')
-        ->where('teacher_classes.id_teacher', $guruId)
-        ->select('subject.id', 'subject.name')
-        ->distinct()
-        ->orderBy('subject.name')
-        ->get();
-
-    return view('guru.generateSoal', compact('topics', 'jenjangList', 'subjects'));
-}
-
+    return view('guru.generateSoal', compact('topics', 'jenjangList'));
+  }
   public function generateAI(Request $request)
-{
+  {
     $guruId = Auth::id();
 
     $request->validate([
-        'topic' => 'nullable|integer|exists:topics,id',
-        'jenjang' => 'required|string',
-        'jumlah' => 'required|integer|min:3|max:30',
-        'new_topic_title' => 'nullable|string|max:255',
-        'new_topic_subject' => 'nullable|exists:subject,id',
+      'topic' => 'required|integer|exists:topics,id',
+      'jenjang' => 'required|string',
+      'jumlah' => 'required|integer|min:3|max:30',
+    ], [
+      'topic.required' => 'Topik wajib dipilih.',
     ]);
 
-    // ===== Tentukan topik: yang sudah ada, atau buat baru =====
-    if ($request->filled('topic')) {
-        $topic = Topic::findOrFail($request->topic);
-    } elseif ($request->filled('new_topic_title')) {
-        if (!$request->filled('new_topic_subject')) {
-            return back()->withErrors(['new_topic_subject' => 'Pilih Mata Pelajaran untuk topik baru.'])->withInput();
-        }
+    $topic = Topic::findOrFail($request->topic);
 
-        $subject = DB::table('subject')->where('id', $request->new_topic_subject)->first();
-        if (!$subject) {
-            return back()->withErrors(['new_topic_subject' => 'Mata pelajaran tidak ditemukan.'])->withInput();
-        }
-
-        $teaches = DB::table('teacher_classes')
-            ->where('id_teacher', $guruId)
-            ->where('id_class', $subject->id_class)
-            ->exists();
-
-        if (!$teaches) {
-            return back()->withErrors(['new_topic_subject' => 'Anda tidak berwenang membuat topik pada mata pelajaran ini.'])->withInput();
-        }
-
-        $topic = Topic::firstOrCreate(
-            [
-                'title' => trim($request->new_topic_title),
-                'id_subject' => $request->new_topic_subject,
-            ],
-            [
-                'created_by' => $guruId,
-            ]
-        );
-    } else {
-        return back()->withErrors(['topic' => 'Topik wajib dipilih atau dibuat.'])->withInput();
-    }
-
-    $topics = Topic::where('created_by', $guruId)->orderBy('title', 'asc')->get();
-
-    $subjects = DB::table('subject')
-        ->join('classes', 'subject.id_class', '=', 'classes.id')
-        ->join('teacher_classes', 'classes.id', '=', 'teacher_classes.id_class')
-        ->where('teacher_classes.id_teacher', $guruId)
-        ->select('subject.id', 'subject.name')
-        ->distinct()
-        ->orderBy('subject.name')
-        ->get();
+    $topics = DB::table('topics')
+      ->join('subject', 'topics.id_subject', '=', 'subject.id')
+      ->join('classes', 'subject.id_class', '=', 'classes.id')
+      ->join('teacher_classes', 'classes.id', '=', 'teacher_classes.id_class')
+      ->where('teacher_classes.id_teacher', $guruId)
+      ->select('topics.id', 'topics.title', 'classes.level as jenjang')
+      ->distinct()
+      ->orderBy('topics.title')
+      ->get();
 
     $jenjangList = [$request->jenjang];
     $selectedJenjang = $request->jenjang;
@@ -288,15 +245,13 @@ PROMPT;
 
 
     return view('guru.generateSoal', [
-        'topics' => $topics,
-        'subjects' => $subjects,
-        'prompt' => $prompt,
-        'selectedTopic' => $topic->id,
-        'selectedJenjang' => $selectedJenjang,
-        'jenjangList' => $jenjangList,
-        'jumlahInput' => $jumlah,
+      'topics' => $topics,
+      'prompt' => $prompt,
+      'selectedTopic' => $topic->id,
+      'selectedJenjang' => $selectedJenjang,
+      'jenjangList' => $jenjangList,
+      'jumlahInput' => $jumlah,
     ]);
-
   }
   public function importQuestionJson(Request $request)
   {
@@ -311,7 +266,6 @@ PROMPT;
       ]);
 
       $json = json_decode($request->json_text, true);
-
     } elseif ($mode === "file") {
 
       $request->validate([
@@ -319,7 +273,6 @@ PROMPT;
       ]);
 
       $json = json_decode(file_get_contents($request->file('file')), true);
-
     } else {
       return back()->with('error', 'Metode import tidak dikenali.');
     }
@@ -370,8 +323,4 @@ PROMPT;
       'imported_count' => $importedCount
     ]);
   }
-
-
-
-
 }

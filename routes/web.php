@@ -12,6 +12,7 @@ use App\Http\Controllers\registerController;
 use App\Http\Controllers\siswaController;
 use App\Http\Controllers\SoalController;
 use App\Http\Controllers\Guru\EvaluasiController;
+use App\Http\Controllers\Guru\DataSiswaController;
 use App\Http\Controllers\ActivityGroupController;
 use App\Http\Controllers\ActivityGroupAnswerController;
 use App\Http\Controllers\ActivityGroupRatingController;
@@ -94,7 +95,12 @@ Route::middleware(['auth', RoleMiddleware::class . ':teacher'])->group(function 
     Route::put('/aktivitas/ubah/{id}', [guruController::class, 'ubahAktivitas'])->name('guru.aktivitas.ubah');
     Route::delete('/aktivitas/hapus/{id}', [guruController::class, 'hapusAktivitas'])->name('guru.aktivitas.hapus');
     Route::delete('/guru/aktivitas/{id}/hapus-nilai', [nilaicontroller::class, 'hapusNilai'])->name('guru.nilai.hapus');
-    
+
+    // Manajemen Data Siswa (Panel Guru)
+    Route::get('/guru/datasiswa', [DataSiswaController::class, 'index'])->name('guru.datasiswa');
+    Route::get('/guru/{student}', [DataSiswaController::class, 'show'])->name('guru.detailsiswa');
+    Route::delete('/guru/kelas/{class}/{student}', [DataSiswaController::class, 'removeFromClass'])->name('guru.siswa.remove');
+
     // =============================
     // 🟦 1. Halaman Atur Soal (GET)
     // =============================

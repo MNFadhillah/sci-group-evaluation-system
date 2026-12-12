@@ -192,72 +192,80 @@
             <hr class="sidebar-divider my-0">
 
             @if (Auth::user()->role === 'student')
-                {{-- Dashboard --}}
-                <li class="nav-item">
-                    <a class="nav-link {{ request()->is('dashboardsiswa') ? 'active' : '' }}"
-                        href="{{ url('/dashboardsiswa') }}">
-                        <i class="fas fa-fw fa-tachometer-alt"></i>
-                        <span>Dashboard</span>
-                    </a>
-                </li>
+            {{-- Dashboard --}}
+            <li class="nav-item">
+                <a class="nav-link {{ request()->is('dashboardsiswa') ? 'active' : '' }}"
+                    href="{{ url('/dashboardsiswa') }}">
+                    <i class="fas fa-fw fa-tachometer-alt"></i>
+                    <span>Dashboard</span>
+                </a>
+            </li>
 
-                {{-- Aktivitas --}}
-                <li class="nav-item">
-                    <a class="nav-link {{ request()->is('aktivitassiswa') ? 'active' : '' }}"
-                        href="{{ url('/aktivitassiswa') }}">
-                        <i class="fas fa-fw fa-tasks"></i>
-                        <span>Aktivitas</span>
-                    </a>
-                </li>
+            {{-- Aktivitas --}}
+            <li class="nav-item">
+                <a class="nav-link {{ request()->is('aktivitassiswa') ? 'active' : '' }}"
+                    href="{{ url('/aktivitassiswa') }}">
+                    <i class="fas fa-fw fa-tasks"></i>
+                    <span>Aktivitas</span>
+                </a>
+            </li>
             @endif
 
             @if (Auth::user()->role === 'teacher')
-                {{-- Dashboard --}}
-                <li class="nav-item">
-                    <a class="nav-link {{ request()->is('dashboardguru') ? 'active' : '' }}"
-                        href="{{ url('/dashboardguru') }}">
-                        <i class="fas fa-fw fa-tachometer-alt"></i>
-                        <span>Dashboard</span>
-                    </a>
-                </li>
+            {{-- Dashboard --}}
+            <li class="nav-item">
+                <a class="nav-link {{ request()->is('dashboardguru') ? 'active' : '' }}"
+                    href="{{ url('/dashboardguru') }}">
+                    <i class="fas fa-fw fa-tachometer-alt"></i>
+                    <span>Dashboard</span>
+                </a>
+            </li>
 
-                {{-- Kelas --}}
-                <li class="nav-item">
-                    <a class="nav-link @yield('dataKelas')" href="{{ url('/datakelas') }}">
-                        <i class="fas fa-fw fa-school"></i>
-                        <span>Kelas</span>
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link @yield('dataSubject')" href="{{ route('guru.dataSubject') }}">
-                        <i class="fas fa-fw fa-book"></i>
-                        <span>Mata Pelajaran</span>
-                    </a>
-                </li>
+            {{-- Kelas --}}
+            <li class="nav-item">
+                <a class="nav-link @yield('dataKelas')" href="{{ url('/datakelas') }}">
+                    <i class="fas fa-fw fa-school"></i>
+                    <span>Kelas</span>
+                </a>
+            </li>
 
-                {{-- Bank Soal --}}
-                <li class="nav-item">
-                    <a class="nav-link @yield('dataSoal')" href="{{ url('/datasoal') }}">
-                        <i class="fas fa-fw fa-question-circle"></i>
-                        <span>Bank Soal</span>
-                    </a>
-                </li>
+            <li class="nav-item">
+                <a class="nav-link {{ request()->routeIs('guru.datasiswa') ? 'active' : '' }}" href="{{ route('guru.datasiswa') }}">
+                    <i class="fas fa-users me-2"></i>
+                    <span>Data Siswa</span>
+                </a>
+            </li>
 
-                {{-- Aktivitas --}}
-                <li class="nav-item">
-                    <a class="nav-link @yield('dataAktivitas')" href="{{ url('/dataaktivitas') }}">
-                        <i class="fas fa-fw fa-tasks"></i>
-                        <span>Aktivitas</span>
-                    </a>
-                </li>
+            <li class="nav-item">
+                <a class="nav-link @yield('dataSubject')" href="{{ route('guru.dataSubject') }}">
+                    <i class="fas fa-fw fa-book"></i>
+                    <span>Mata Pelajaran</span>
+                </a>
+            </li>
 
-                {{-- Nilai --}}
-                <li class="nav-item">
-                    <a class="nav-link @yield('dataNilai')" href="{{ route('data.nilai') }}">
-                        <i class="fas fa-fw fa-chart-bar"></i>
-                        <span>Nilai</span>
-                    </a>
-                </li>
+            {{-- Bank Soal --}}
+            <li class="nav-item">
+                <a class="nav-link @yield('dataSoal')" href="{{ url('/datasoal') }}">
+                    <i class="fas fa-fw fa-question-circle"></i>
+                    <span>Bank Soal</span>
+                </a>
+            </li>
+
+            {{-- Aktivitas --}}
+            <li class="nav-item">
+                <a class="nav-link @yield('dataAktivitas')" href="{{ url('/dataaktivitas') }}">
+                    <i class="fas fa-fw fa-tasks"></i>
+                    <span>Aktivitas</span>
+                </a>
+            </li>
+
+            {{-- Nilai --}}
+            <li class="nav-item">
+                <a class="nav-link @yield('dataNilai')" href="{{ route('data.nilai') }}">
+                    <i class="fas fa-fw fa-chart-bar"></i>
+                    <span>Nilai</span>
+                </a>
+            </li>
             @endif
 
             <hr class="sidebar-divider d-none d-md-block">

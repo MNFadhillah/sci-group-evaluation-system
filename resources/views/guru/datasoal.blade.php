@@ -237,8 +237,8 @@
                         <input type="hidden" id="modalQuestionId" name="question_id" value="">
 
                         <div class="mb-3">
-                            <label class="form-label">Pilih topik yang sudah ada</label>
-                            <select id="modalTopicSelect" class="form-select">
+                            <label class="form-label">Pilih Topik</label>
+                            <select id="modalTopicSelect" class="form-select" required>
                                 <option value="">-- Pilih Topik --</option>
                                 @foreach ($topics as $t)
                                 <option value="{{ $t->id }}" data-id_subject="{{ $t->id_subject }}">
@@ -246,23 +246,6 @@
                                 </option>
                                 @endforeach
                             </select>
-                        </div>
-
-                        <div class="text-center text-muted small mb-3">— atau —</div>
-
-                        <div class="mb-2">
-                            <label class="form-label">Buat topik baru</label>
-                            <select id="modalSubjectSelect" class="form-select mb-2">
-                                <option value="">-- Pilih Mata Pelajaran --</option>
-                                @foreach ($subjects as $s)
-                                <option value="{{ $s->id }}" data-id_class="{{ $s->id_class }}">
-                                    {{ $s->name }}
-                                </option>
-                                @endforeach
-                            </select>
-                            <input id="modalNewTopic" type="text" class="form-control"
-                                placeholder="Judul topik baru">
-                            <div class="form-text">Wajib pilih Mata Pelajaran jika mengisi judul topik baru.</div>
                         </div>
 
                         <div id="modalEditAlert" class="alert d-none"></div>
@@ -547,118 +530,6 @@
             return;
         }
 
-        $(document).on('click', '.btn-edit-topic', function() {
-            var qid = $(this).data('id');
-            var topicId = $(this).data('topic-id') || '';
-
-            $('#modalQuestionId').val(qid);
-            $('#modalTopicSelect').val(topicId);
-            $('#modalNewTopic').val('');
-            $('#modalSubjectSelect').val('');
-            $('#modalEditAlert').addClass('d-none').removeClass('alert-success alert-danger').text('');
-
-            bootstrap.Modal.getOrCreateInstance(modalEl).show();
-        });
-
-        $('#modalNewTopic').on('input', function() {
-            if ($(this).val().trim() !== '') $('#modalTopicSelect').val('');
-        });
-
-        $('#modalTopicSelect').on('change', function() {
-            if ($(this).val() !== '') {
-                $('#modalNewTopic').val('');
-                $('#modalSubjectSelect').val('');
-            }
-        });
-
-        $('#formEditTopic').on('submit', function(e) {
-            e.preventDefault();
-
-            var qid = $('#modalQuestionId').val();
-            var chosenTopic = $('#modalTopicSelect').val();
-            var newTitle = $('#modalNewTopic').val().trim();
-            var subjectForNew = $('#modalSubjectSelect').val();
-
-            if (!chosenTopic && !newTitle) {
-                $('#modalEditAlert').removeClass('d-none alert-success').addClass('alert-danger')
-                    .text('Pilih topik atau isi judul topik baru.');
-                return;
-            }
-            if (newTitle && !subjectForNew) {
-                $('#modalEditAlert').removeClass('d-none alert-success').addClass('alert-danger')
-                    .text('Pilih Mata Pelajaran jika akan membuat topik baru.');
-                return;
-            }
-
-            var payload = newTitle ? {
-                topic_title: newTitle,
-                id_subject: subjectForNew
-            } : {
-                id_topic: chosenTopic
-            };
-
-            $('#modalSaveBtn').prop('disabled', true).text('Menyimpan...');
-
-            fetch(`/edit-topik-soal/${qid}`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': '{{ csrf_token() }}',
-                        'Accept': 'application/json'
-                    },
-                    body: JSON.stringify(payload)
-                })
-                .then(res => res.json())
-                .then(res => {
-                    if (res.success) {
-                        var $tr = $(`tr[data-question-id='${qid}']`);
-                        if ($tr.length) {
-                            if (res.id_topic) $tr.attr('data-id_topic', res.id_topic);
-
-                            var newLabel = res.title || newTitle;
-                            if (newLabel) {
-                                $tr.attr('data-topic-title', newLabel);
-                                $tr.find('.topic-label').text(newLabel).attr('title', newLabel);
-                            }
-
-                            if (res.id_topic && res.title &&
-                                $('#filterTopik option[value="' + res.id_topic + '"]').length === 0
-                            ) {
-                                $('#filterTopik').append(
-                                    `<option value="${res.id_topic}">${res.title}</option>`);
-                            }
-
-                            if (typeof $.fn.DataTable === 'function' && $.fn.DataTable.isDataTable(
-                                    '#soalTable')) {
-                                $('#soalTable').DataTable().row($tr).invalidate().draw(false);
-                            }
-                        }
-
-                        $('#modalEditAlert').removeClass('d-none alert-danger').addClass(
-                                'alert-success')
-                            .text('Topik berhasil diperbarui.');
-
-                        setTimeout(function() {
-                            bootstrap.Modal.getOrCreateInstance(modalEl).hide();
-                            $('#modalEditAlert').addClass('d-none').removeClass(
-                                'alert-success').text('');
-                        }, 700);
-                    } else {
-                        $('#modalEditAlert').removeClass('d-none alert-success').addClass(
-                                'alert-danger')
-                            .text(res.message || 'Gagal menyimpan topik.');
-                    }
-                })
-                .catch(function(err) {
-                    console.error(err);
-                    $('#modalEditAlert').removeClass('d-none alert-success').addClass(
-                            'alert-danger')
-                        .text('Kesalahan jaringan.');
-                })
-                .finally(function() {
-                    $('#modalSaveBtn').prop('disabled', false).text('Simpan');
-                });
-        });
     });
 </script>
 

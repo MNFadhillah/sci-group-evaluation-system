@@ -83,10 +83,46 @@ class User extends Authenticatable
         ];
     }
     public function activityGroupMembers(): HasMany
-{
-    return $this->hasMany(
-        ActivityGroupMember::class,
-        'id_user'
-    );
-}
+    {
+        return $this->hasMany(
+            ActivityGroupMember::class,
+            'id_user'
+        );
+    }
+
+    /**
+     * Kelas yang diikuti oleh siswa (tabel pivot: student_classes)
+     */
+    public function enrolledClasses()
+    {
+        return $this->belongsToMany(Classes::class, 'student_classes', 'id_student', 'id_class')
+                    ->withTimestamps();
+    }
+
+    /**
+     * Kelas yang diampu guru melalui tabel pivot teacher_classes
+     */
+    public function taughtClasses()
+    {
+        return $this->belongsToMany(Classes::class, 'teacher_classes', 'id_teacher', 'id_class')
+                    ->withTimestamps();
+    }
+
+    /**
+     * Riwayat nilai aktivitas siswa
+     */
+    public function activityResults()
+    {
+        return $this->hasMany(ActivityResult::class, 'id_user');
+    }
+
+    /**
+     * Riwayat badge yang diperoleh siswa (tabel pivot: user_badge)
+     */
+    public function badges()
+    {
+        return $this->belongsToMany(Badge::class, 'user_badge', 'id_student', 'id_badge')
+                    ->withPivot(['id_activity', 'id_class'])
+                    ->withTimestamps();
+    }
 }

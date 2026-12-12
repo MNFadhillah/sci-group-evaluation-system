@@ -10,7 +10,7 @@ class Classes extends Model
     use HasFactory;
 
     protected $table = 'classes';
-    protected $fillable = ['name', 'description', 'level','grade','semester', 'token', 'created_by'];
+    protected $fillable = ['name', 'description', 'level', 'grade', 'semester', 'token', 'created_by'];
 
     // (5) belongsTo User
     public function creator()
@@ -21,13 +21,16 @@ class Classes extends Model
     // (3) Many to Many with Student
     public function students()
     {
-        return $this->belongsToMany(User::class, 'student_classes', 'id_class', 'id_student');
+        return $this->belongsToMany(User::class, 'student_classes', 'id_class', 'id_student')
+            ->where('users.role', 'student')
+            ->withTimestamps();
     }
 
     // (4) Many to Many with Teacher
     public function teachers()
     {
-        return $this->belongsToMany(User::class, 'teacher_classes', 'id_class', 'id_teacher');
+        return $this->belongsToMany(User::class, 'teacher_classes', 'id_class', 'id_teacher')
+            ->withTimestamps();
     }
 
     // (6) hasMany Subject
