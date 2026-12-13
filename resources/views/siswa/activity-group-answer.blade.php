@@ -161,19 +161,24 @@
                 <!-- KIRI: Judul & Info Kelompok (Porsi 1/3 Kiri) -->
                 <div class="col-12 col-lg-4 d-flex flex-column justify-content-center mb-3 mb-lg-0 px-0">
                     <h4 class="fw-bolder text-dark mb-1 text-center text-lg-start">{{ $activity->title }}</h4>
-                    <div class="text-muted small d-flex flex-wrap justify-content-center justify-content-lg-start gap-3">
+                    <div
+                        class="text-muted small d-flex flex-wrap justify-content-center justify-content-lg-start gap-3">
                         <span>
-                            <i class="fas fa-users text-primary me-1"></i> Kelompok: <strong class="text-dark">{{ $group->name }}</strong>
+                            <i class="fas fa-users text-primary me-1"></i> Kelompok: <strong
+                                class="text-dark">{{ $group->name }}</strong>
                         </span>
                         <span>
-                            <i class="fas fa-list-ol text-primary me-1"></i> Total: <strong class="text-dark">{{ $questions->count() }} Soal</strong>
+                            <i class="fas fa-list-ol text-primary me-1"></i> Total: <strong
+                                class="text-dark">{{ $questions->count() }} Soal</strong>
                         </span>
                     </div>
                 </div>
 
                 <!-- TENGAH: UI Timer (Porsi 1/3 Tengah) -->
                 <div class="col-12 col-lg-4 d-flex justify-content-center mb-3 mb-lg-0 px-0">
-                    <div id="timerContainer" class="fw-bold text-danger d-none bg-white border border-danger px-4 py-2 rounded-pill shadow-sm" style="font-size: 1.1rem; letter-spacing: 1px;">
+                    <div id="timerContainer"
+                        class="fw-bold text-danger d-none bg-white border border-danger px-4 py-2 rounded-pill shadow-sm"
+                        style="font-size: 1.1rem; letter-spacing: 1px;">
                         <i class="fas fa-stopwatch me-1"></i> <span id="countdownTimer">00:00:00</span>
                     </div>
                 </div>
@@ -210,19 +215,23 @@
                 <div class="mx-auto" style="max-width: 720px;">
 
                     @if ($isMode2)
-                        <div class="instruction-mode-banner mode-individu mb-3 p-3 bg-light rounded-3 d-flex align-items-center gap-3">
+                        <div
+                            class="instruction-mode-banner mode-individu mb-3 p-3 bg-light rounded-3 d-flex align-items-center gap-3">
                             <i class="fas fa-user-edit fs-4 text-primary"></i>
                             <div>
                                 <div class="fw-bold text-dark">Pengerjaan Kelompok (Mode 2)</div>
-                                <div class="fw-normal small text-muted">Paket soal ini milik kamu sendiri, nilai digabung jadi rata-rata kelompok.</div>
+                                <div class="fw-normal small text-muted">Paket soal ini milik kamu sendiri, nilai digabung
+                                    jadi rata-rata kelompok.</div>
                             </div>
                         </div>
                     @else
-                        <div class="instruction-mode-banner mode-kelompok mb-3 p-3 bg-light rounded-3 d-flex align-items-center gap-3">
+                        <div
+                            class="instruction-mode-banner mode-kelompok mb-3 p-3 bg-light rounded-3 d-flex align-items-center gap-3">
                             <i class="fas fa-users-cog fs-4 text-info"></i>
                             <div>
                                 <div class="fw-bold text-dark">Mode Tugas Kelompok</div>
-                                <div class="fw-normal small text-muted">Kamu bisa lihat progres jawaban teman secara real-time.</div>
+                                <div class="fw-normal small text-muted">Kamu bisa lihat progres jawaban teman secara
+                                    real-time.</div>
                             </div>
                         </div>
                     @endif
@@ -253,7 +262,8 @@
                                     <i class="fas fa-users"></i>
                                 </div>
                                 <div class="text-dark">
-                                    Ini adalah <strong>Tugas Kelompok</strong>. Anda dapat melihat progres teman secara <i>real-time</i> di bagian bawah kolom jawaban Anda.
+                                    Ini adalah <strong>Tugas Kelompok</strong>. Anda dapat melihat progres teman secara
+                                    <i>real-time</i> di bagian bawah kolom jawaban Anda.
                                 </div>
                             </div>
                         @endif
@@ -263,7 +273,8 @@
                                 <i class="fas fa-save"></i>
                             </div>
                             <div class="text-dark">
-                                Setiap jawaban yang Anda pilih/ketik akan <strong>tersimpan otomatis secara sementara</strong> (Draft).
+                                Setiap jawaban yang Anda pilih/ketik akan <strong>tersimpan otomatis secara
+                                    sementara</strong> (Draft).
                             </div>
                         </div>
 
@@ -272,7 +283,8 @@
                                 <i class="fas fa-paper-plane"></i>
                             </div>
                             <div class="text-dark">
-                                Jangan lupa menekan tombol <strong>Kumpulkan Jawaban</strong> di akhir agar dapat melanjutkan ke tahap berikutnya.
+                                Jangan lupa menekan tombol <strong>Kumpulkan Jawaban</strong> di akhir agar dapat
+                                melanjutkan ke tahap berikutnya.
                             </div>
                         </div>
 
@@ -295,10 +307,12 @@
                 <div class="{{ $isMode2 ? 'col-lg-8' : 'col-lg-12' }}">
                     <div class="card border-0 shadow-sm rounded-4 h-100">
                         <!-- Header Soal -->
-                        <div class="card-header bg-white border-bottom pt-4 pb-3 px-4 rounded-top-4 d-flex justify-content-between align-items-center">
+                        <div
+                            class="card-header bg-white border-bottom pt-4 pb-3 px-4 rounded-top-4 d-flex justify-content-between align-items-center">
                             <h5 class="fw-bold text-primary mb-0">Soal <span id="qIndex">1</span></h5>
                             <div>
-                                <button id="flagBtn" class="btn btn-sm btn-outline-warning rounded-pill fw-bold text-dark shadow-sm px-3">
+                                <button id="flagBtn"
+                                    class="btn btn-sm btn-outline-warning rounded-pill fw-bold text-dark shadow-sm px-3">
                                     <i class="fas fa-flag"></i> Tandai Ragu
                                 </button>
                             </div>
@@ -315,7 +329,8 @@
                         <div class="card-footer bg-white border-top-0 pt-0 pb-4 px-4 rounded-bottom-4">
                             <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
                                 <div>
-                                    <button id="prevBtn" class="btn btn-outline-secondary px-4 fw-bold rounded-pill" disabled>
+                                    <button id="prevBtn" class="btn btn-outline-secondary px-4 fw-bold rounded-pill"
+                                        disabled>
                                         <i class="fas fa-chevron-left me-1"></i> Sebelumnya
                                     </button>
                                     <button id="nextBtn" class="btn btn-primary px-4 fw-bold rounded-pill shadow-sm">
@@ -324,12 +339,13 @@
                                 </div>
 
                                 @if(!$isMode2)
-                                <!-- Tombol Kumpul Khusus Mode 1 -->
-                                <div>
-                                    <button id="finishBtnMode1" class="btn btn-success px-4 fw-bold rounded-pill shadow-sm">
-                                        <i class="fas fa-paper-plane me-1"></i> Kumpulkan Jawaban
-                                    </button>
-                                </div>
+                                    <!-- Tombol Kumpul Khusus Mode 1 -->
+                                    <div>
+                                        <button id="finishBtnMode1"
+                                            class="btn btn-success px-4 fw-bold rounded-pill shadow-sm">
+                                            <i class="fas fa-paper-plane me-1"></i> Kumpulkan Jawaban
+                                        </button>
+                                    </div>
                                 @endif
                             </div>
                         </div>
@@ -338,33 +354,41 @@
 
                 <!-- SISI KANAN: NAVIGASI PALET (HANYA MUNCUL DI MODE 2) -->
                 @if($isMode2)
-                <div class="col-lg-4">
-                    <div class="position-sticky" style="top: 100px;">
-                        <div class="card border-0 shadow-sm rounded-4">
-                            <div class="card-header bg-white border-bottom pt-4 pb-3 px-4 rounded-top-4">
-                                <h6 class="fw-bold text-dark mb-0 text-center">Navigasi Soal</h6>
-                            </div>
-                            <div class="card-body p-4">
-                                <!-- Legenda Palet -->
-                                <div class="d-flex flex-wrap justify-content-center gap-3 mb-4 small fw-semibold text-secondary">
-                                    <div class="d-flex align-items-center"><span class="rounded-circle border" style="width:12px;height:12px;background:#fff;margin-right:6px;"></span> Belum</div>
-                                    <div class="d-flex align-items-center"><span class="rounded-circle" style="width:12px;height:12px;background:#0d6efd;margin-right:6px;"></span> Dijawab</div>
-                                    <div class="d-flex align-items-center"><span class="rounded-circle" style="width:12px;height:12px;background:#ffc107;margin-right:6px;"></span> Ragu</div>
+                    <div class="col-lg-4">
+                        <div class="position-sticky" style="top: 100px;">
+                            <div class="card border-0 shadow-sm rounded-4">
+                                <div class="card-header bg-white border-bottom pt-4 pb-3 px-4 rounded-top-4">
+                                    <h6 class="fw-bold text-dark mb-0 text-center">Navigasi Soal</h6>
                                 </div>
+                                <div class="card-body p-4">
+                                    <!-- Legenda Palet -->
+                                    <div
+                                        class="d-flex flex-wrap justify-content-center gap-3 mb-4 small fw-semibold text-secondary">
+                                        <div class="d-flex align-items-center"><span class="rounded-circle border"
+                                                style="width:12px;height:12px;background:#fff;margin-right:6px;"></span>
+                                            Belum</div>
+                                        <div class="d-flex align-items-center"><span class="rounded-circle"
+                                                style="width:12px;height:12px;background:#0d6efd;margin-right:6px;"></span>
+                                            Dijawab</div>
+                                        <div class="d-flex align-items-center"><span class="rounded-circle"
+                                                style="width:12px;height:12px;background:#ffc107;margin-right:6px;"></span>
+                                            Ragu</div>
+                                    </div>
 
-                                <!-- Grid Palet -->
-                                <div id="palette" class="nav-palette mb-4"></div>
+                                    <!-- Grid Palet -->
+                                    <div id="palette" class="nav-palette mb-4"></div>
 
-                                <hr class="text-muted opacity-25 my-4">
+                                    <hr class="text-muted opacity-25 my-4">
 
-                                <!-- Tombol Kumpul Mode 2 -->
-                                <button id="finishBtnMode2" class="btn btn-success btn-lg w-100 fw-bold shadow-sm rounded-pill">
-                                    <i class="fas fa-paper-plane me-2"></i> Kumpulkan Jawaban
-                                </button>
+                                    <!-- Tombol Kumpul Mode 2 -->
+                                    <button id="finishBtnMode2"
+                                        class="btn btn-success btn-lg w-100 fw-bold shadow-sm rounded-pill">
+                                        <i class="fas fa-paper-plane me-2"></i> Kumpulkan Jawaban
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     </div>
-                </div>
                 @endif
 
             </div>
@@ -374,17 +398,12 @@
     <!-- =======================================
          DATA BRIDGE (PHP TO JAVASCRIPT)
          ======================================= -->
-    <div id="quizConfig" class="d-none"
-        data-ismode2="{{ $isMode2 ? 'true' : 'false' }}"
-        data-userid="{{ $user->id }}"
-        data-activityid="{{ $activity->id }}"
-        data-duration="{{ $activity->durasi_pengerjaan ?? 0 }}"
-        data-submiturl="{{ route('activity.group.answer.save', $activity->id) }}"
-        data-csrftoken="{{ csrf_token() }}">
+    <div id="quizConfig" class="d-none" data-ismode2="{{ $isMode2 ? 'true' : 'false' }}" data-userid="{{ $user->id }}"
+        data-activityid="{{ $activity->id }}" data-duration="{{ $activity->durasi_pengerjaan ?? 0 }}"
+        data-submiturl="{{ route('activity.group.answer.save', $activity->id) }}" data-csrftoken="{{ csrf_token() }}">
     </div>
 
-    <div id="quizDataBridge" class="d-none"
-        data-questions="{{ base64_encode(json_encode($questions ?? [])) }}"
+    <div id="quizDataBridge" class="d-none" data-questions="{{ base64_encode(json_encode($questions ?? [])) }}"
         data-answers="{{ base64_encode(json_encode($answers ?? [])) }}"
         data-members="{{ base64_encode(json_encode($group->members->load('user') ?? [])) }}">
     </div>
@@ -410,7 +429,6 @@
         const SUBMIT_URL = configEl.dataset.submiturl;
         const CSRF_TOKEN = configEl.dataset.csrftoken;
 
-        // Tarik dan terjemahkan data aman
         const dataBridge = document.getElementById('quizDataBridge');
         const rawQuestions = JSON.parse(atob(dataBridge.dataset.questions));
         const existingAnswers = JSON.parse(atob(dataBridge.dataset.answers));
@@ -432,7 +450,17 @@
             }
         }
 
-        let questions = rawQuestions.map((q, index) => {
+        function escapeHtmlAttr(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+        }
+
+        let questions = rawQuestions.map((q) => {
             let parsedText = safeJSONParse(q.question, {
                 text: q.question || 'Teks soal tidak terbaca',
                 url: null
@@ -449,10 +477,7 @@
                                 let letter = Object.keys(optObj)[0];
                                 let content = optObj[letter];
                                 if (typeof content === 'string') {
-                                    finalOptions[letter] = {
-                                        text: content,
-                                        url: null
-                                    };
+                                    finalOptions[letter] = { text: content, url: null };
                                 } else {
                                     finalOptions[letter] = {
                                         text: content.teks || content.text || '',
@@ -461,19 +486,13 @@
                                 }
                             } else {
                                 let letter = String.fromCharCode(97 + idx);
-                                finalOptions[letter] = {
-                                    text: String(optObj),
-                                    url: null
-                                };
+                                finalOptions[letter] = { text: String(optObj), url: null };
                             }
                         });
                     } else {
                         Object.entries(parsedOpts).forEach(([letter, content]) => {
                             if (typeof content === 'string') {
-                                finalOptions[letter] = {
-                                    text: content,
-                                    url: null
-                                };
+                                finalOptions[letter] = { text: content, url: null };
                             } else {
                                 finalOptions[letter] = {
                                     text: content.teks || content.text || '',
@@ -516,10 +535,27 @@
             }
         }
 
+        // Muat jawaban existing dari server terlebih dahulu
         questions.forEach((q, i) => {
             let key = q.id + '_' + MY_USER_ID;
             if (existingAnswers[key]) answers[i] = existingAnswers[key].answer;
         });
+
+        // Pulihkan draf lokal (termasuk tanda ragu-ragu) jika ada
+        try {
+            const savedDraftRaw = localStorage.getItem(STORAGE_KEY_GROUP);
+            if (savedDraftRaw) {
+                const savedDraft = JSON.parse(savedDraftRaw);
+                if (Array.isArray(savedDraft.answers) && savedDraft.answers.length === questions.length) {
+                    answers = savedDraft.answers;
+                }
+                if (Array.isArray(savedDraft.flagged) && savedDraft.flagged.length === questions.length) {
+                    flagged = savedDraft.flagged;
+                }
+            }
+        } catch (e) {
+            console.warn('Gagal memulihkan draf lokal:', e);
+        }
 
         /* =======================================
            3. FUNGSI TIMER (HITUNG MUNDUR)
@@ -577,7 +613,6 @@
             document.getElementById('instructionPage').classList.add('d-none');
             document.getElementById('quizPage').classList.remove('d-none');
             renderQuestion(0);
-            updatePalette();
             startTimer();
             activateExamGuard();
         };
@@ -613,7 +648,6 @@
                     item.onclick = () => {
                         answers[idx] = item.dataset.key;
                         renderQuestion(idx);
-                        updatePalette();
                         saveGroupDraft();
                     };
                 });
@@ -630,6 +664,9 @@
 
             document.getElementById('prevBtn').disabled = i === 0;
             document.getElementById('nextBtn').disabled = i === questions.length - 1;
+
+            // Sinkronkan indikator soal aktif (.current) di palet setiap berpindah nomor
+            updatePalette();
         }
 
         function renderOptions(q) {
@@ -642,46 +679,46 @@
                         let isSelected = answers[idx] === key;
                         let className = isSelected ? 'quiz-option p-2 px-3 h-100 selected shadow-sm' : 'quiz-option p-2 px-3 h-100';
                         html += `
-                            <div class="col-md-6">
-                                <div class="${className}" data-key="${key}">
-                                    <div class="d-flex align-items-center h-100">
-                                        <span class="option-letter mb-0 flex-shrink-0">${key}</span>
-                                        <span class="fs-6 text-dark">${opt.text}</span>
-                                    </div>
+                        <div class="col-md-6">
+                            <div class="${className}" data-key="${key}">
+                                <div class="d-flex align-items-center h-100">
+                                    <span class="option-letter mb-0 flex-shrink-0">${key}</span>
+                                    <span class="fs-6 text-dark">${opt.text}</span>
                                 </div>
-                            </div>`;
+                            </div>
+                        </div>`;
                     });
                     html += `</div>`;
                 } else {
                     html += `
-                        <label class="form-label fw-bold text-primary mb-2"><i class="fas fa-pen-alt me-1"></i> Jawaban Singkat Anda:</label>
-                        <input type="text" class="form-control form-control-lg bg-light border-0 shadow-sm" placeholder="Ketik jawaban di sini..." 
-                        value="${answers[idx] || ''}" oninput="answers[idx] = this.value; updatePalette(); saveGroupDraft();">
-                    `;
+                    <label class="form-label fw-bold text-primary mb-2"><i class="fas fa-pen-alt me-1"></i> Jawaban Singkat Anda:</label>
+                    <input type="text" class="form-control form-control-lg bg-light border-0 shadow-sm" placeholder="Ketik jawaban di sini..." 
+                    value="${escapeHtmlAttr(answers[idx])}" oninput="answers[idx] = this.value; updatePalette(); saveGroupDraft();">
+                `;
                 }
             } else {
                 html += `
-                    <div class="mb-4">
-                        <label class="form-label fw-bold text-primary mb-2"><i class="fas fa-edit me-1"></i> Area Jawaban Anda:</label>
-                        <textarea class="form-control bg-primary bg-opacity-10 border-primary border-opacity-25 shadow-sm" rows="8" placeholder="Tuliskan jawaban untuk pembagian tugasmu di sini..." 
-                        oninput="answers[idx] = this.value; updatePalette(); saveGroupDraft();">${answers[idx] || ''}</textarea>
+                <div class="mb-4">
+                    <label class="form-label fw-bold text-primary mb-2"><i class="fas fa-edit me-1"></i> Area Jawaban Anda:</label>
+                    <textarea class="form-control bg-primary bg-opacity-10 border-primary border-opacity-25 shadow-sm" rows="8" placeholder="Tuliskan jawaban untuk pembagian tugasmu di sini..." 
+                    oninput="answers[idx] = this.value; updatePalette(); saveGroupDraft();">${answers[idx] || ''}</textarea>
+                </div>
+                
+                <div class="d-flex justify-content-between align-items-center bg-light p-3 rounded-4 border shadow-sm">
+                    <div>
+                        <h6 class="fw-bold mb-1"><i class="fas fa-users text-info me-2"></i>Koordinasi Kelompok</h6>
+                        <small class="text-muted">Intip jawaban temanmu untuk menyelaraskan studi kasus.</small>
                     </div>
-                    
-                    <div class="d-flex justify-content-between align-items-center bg-light p-3 rounded-4 border shadow-sm">
-                        <div>
-                            <h6 class="fw-bold mb-1"><i class="fas fa-users text-info me-2"></i>Koordinasi Kelompok</h6>
-                            <small class="text-muted">Intip jawaban temanmu untuk menyelaraskan studi kasus.</small>
-                        </div>
-                        <button class="btn btn-info text-white fw-bold shadow-sm px-3 rounded-pill" onclick="lihatProgresTeman('${q.id}')">
-                            <i class="fas fa-eye me-1"></i> Lihat (5 Detik)
-                        </button>
-                    </div>
-                `;
+                    <button type="button" class="btn btn-info text-white fw-bold shadow-sm px-3 rounded-pill" onclick="lihatProgresTeman('${q.id}')">
+                        <i class="fas fa-eye me-1"></i> Lihat (5 Detik)
+                    </button>
+                </div>
+            `;
             }
             return html;
         }
 
-        window.lihatProgresTeman = function(qId) {
+        window.lihatProgresTeman = function (qId) {
             let htmlContent = '<div style="text-align:left; max-height: 350px; overflow-y: auto;" class="px-2">';
             let hasPeers = false;
 
@@ -693,10 +730,10 @@
                     let name = member.user ? member.user.name : 'Anggota';
 
                     htmlContent += `
-                    <div class="p-3 mb-3 rounded bg-light border-start border-4 border-info shadow-sm">
-                        <div class="fw-bold text-dark small text-uppercase mb-2"><i class="fas fa-user-circle me-1"></i> ${name}</div>
-                        <div class="text-secondary" style="white-space: pre-wrap; font-size: 0.95rem; line-height: 1.6;">${peerAns}</div>
-                    </div>`;
+                <div class="p-3 mb-3 rounded bg-light border-start border-4 border-info shadow-sm">
+                    <div class="fw-bold text-dark small text-uppercase mb-2"><i class="fas fa-user-circle me-1"></i> ${name}</div>
+                    <div class="text-secondary" style="white-space: pre-wrap; font-size: 0.95rem; line-height: 1.6;">${peerAns}</div>
+                </div>`;
                 }
             });
 
@@ -713,9 +750,7 @@
                 timerProgressBar: true,
                 showConfirmButton: false,
                 allowOutsideClick: false,
-                customClass: {
-                    popup: 'rounded-4'
-                }
+                customClass: { popup: 'rounded-4' }
             });
         };
 
@@ -726,11 +761,17 @@
             palette.innerHTML = '';
             questions.forEach((_, i) => {
                 const btn = document.createElement('button');
+                btn.type = 'button';
                 let className = 'num-btn shadow-sm';
 
                 if (i === idx) className += ' current';
-                if (answers[i] !== null && String(answers[i]).trim() !== '') className += ' answered';
-                if (flagged[i]) className += ' flagged';
+
+                // Prioritaskan status ragu-ragu (.flagged) agar tidak tertimpa warna hijau (.answered)
+                if (flagged[i]) {
+                    className += ' flagged';
+                } else if (answers[i] !== null && String(answers[i]).trim() !== '') {
+                    className += ' answered';
+                }
 
                 btn.className = className;
                 btn.textContent = i + 1;
@@ -741,7 +782,7 @@
 
         document.getElementById('flagBtn').onclick = () => {
             flagged[idx] = !flagged[idx];
-            updatePalette();
+            saveGroupDraft();
             renderQuestion(idx);
         };
 
@@ -754,8 +795,41 @@
         const submitQuizAction = async (isAutoSubmit = false) => {
             if (!isAutoSubmit) {
                 const belum = answers.filter(a => a === null || String(a).trim() === '').length;
+                const raguIndices = flagged
+                    .map((isFlagged, i) => (isFlagged ? i : -1))
+                    .filter(i => i !== -1);
 
-                if (belum > 0) {
+                // 1. Cek jika masih ada soal yang ditandai Ragu-Ragu
+                if (raguIndices.length > 0) {
+                    const daftarNomorRagu = raguIndices.map(i => `No. ${i + 1}`).join(', ');
+                    const infoBelum = belum > 0
+                        ? `<br><span class="text-danger small">Selain itu, masih ada <b>${belum} soal</b> yang belum dijawab.</span>`
+                        : '';
+
+                    const resRagu = await Swal.fire({
+                        title: 'Masih Ada Soal Ragu-Ragu!',
+                        html: `Anda masih menandai ragu-ragu pada soal: <strong class="text-warning-emphasis">${daftarNomorRagu}</strong>.${infoBelum}<br><br>Periksa kembali soal tersebut atau tetap kumpulkan jawaban?`,
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonText: 'Periksa Soal Ragu-Ragu',
+                        cancelButtonText: 'Tetap Kumpulkan',
+                        confirmButtonColor: '#f59e0b',
+                        cancelButtonColor: '#6c757d',
+                        reverseButtons: true
+                    });
+
+                    // Jika siswa memilih memeriksa soal ragu-ragu, langsung lompat ke nomor pertama yang ragu
+                    if (resRagu.isConfirmed) {
+                        renderQuestion(raguIndices[0]);
+                        return;
+                    }
+
+                    // Jika siswa memilih "Tetap Kumpulkan" namun tidak menekan tombol cancel (misal klik luar/ESC)
+                    if (resRagu.dismiss !== Swal.DismissReason.cancel) {
+                        return;
+                    }
+                } else if (belum > 0) {
+                    // 2. Jika tidak ada soal ragu-ragu, cek soal yang masih kosong
                     const res = await Swal.fire({
                         title: 'Yakin Kumpulkan?',
                         html: `Masih ada <strong class="text-danger">${belum} soal</strong> yang belum Anda jawab.`,
@@ -782,16 +856,16 @@
             }));
 
             fetch(SUBMIT_URL, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': CSRF_TOKEN,
-                        'Accept': 'application/json'
-                    },
-                    body: JSON.stringify({
-                        jawaban: payload
-                    })
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': CSRF_TOKEN,
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify({
+                    jawaban: payload
                 })
+            })
                 .then(res => {
                     if (!res.ok) throw new Error('Network response was not ok');
                     return res.json();
@@ -811,7 +885,7 @@
                         window.location.href = data.next_url;
                     });
                 })
-                .catch(err => {
+                .catch(() => {
                     Swal.fire('Gagal Menyimpan!', 'Terjadi masalah pada server. Periksa koneksi internet Anda lalu coba lagi.', 'error');
                 });
         };
@@ -895,7 +969,7 @@
 
         history.pushState(null, null, location.href);
 
-        window.addEventListener('popstate', function(event) {
+        window.addEventListener('popstate', function () {
             if (!examGuardActive) return;
 
             history.pushState(null, null, location.href);
