@@ -57,7 +57,7 @@
         <a href="{{ route('tambahSoal') }}" class="btn btn-primary">
             <i class="bi bi-plus-circle me-1"></i> Tambah Soal Manual
         </a>
-        <a href="{{ route('generateSoal') }}" class="btn btn-success d-none">
+        <a href="{{ route('generateSoal') }}" class="btn btn-success">
             <i class="bi bi-lightbulb me-1"></i> Buat Soal Otomatis
         </a>
     </div>

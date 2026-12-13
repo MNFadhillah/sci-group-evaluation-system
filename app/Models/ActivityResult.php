@@ -22,8 +22,9 @@ class ActivityResult extends Model
         'nilai_akhir'
 
     ];
-    protected $dates = ['start_time', 'end_time'];
     protected $casts = [
+        'start_time' => 'datetime',
+        'end_time' => 'datetime',
         'status_benar' => 'boolean',
     ];
 
@@ -36,5 +37,4 @@ class ActivityResult extends Model
     {
         return $this->belongsTo(Activity::class, 'id_activity');
     }
-
 }

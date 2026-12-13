@@ -457,17 +457,48 @@ class guruController extends Controller
         $request->validate([
             'title' => 'required|string|max:255',
             'description' => 'nullable|string',
-            'id_subject' => 'required|exists:subject,id',
+            'id_subject' => 'required_without:new_subject_name|nullable|exists:subject,id',
+            'new_subject_name' => 'required_without:id_subject|nullable|string|max:255',
+            'id_class' => 'required_with:new_subject_name|nullable|exists:classes,id',
+        ], [
+            'title.required' => 'Judul topik wajib diisi.',
+            'id_subject.required_without' => 'Pilih mata pelajaran atau buat mata pelajaran baru.',
+            'id_class.required_with' => 'Pilih kelas untuk mata pelajaran baru.',
         ]);
 
+        $subjectId = $request->id_subject;
+
+        // Jika akun guru baru belum punya Mata Pelajaran di kelasnya, buat sekalian
+        if (!$subjectId && $request->filled('new_subject_name')) {
+            $isTeacher = DB::table('teacher_classes')
+                ->where('id_teacher', Auth::id())
+                ->where('id_class', $request->id_class)
+                ->exists();
+
+            if (!$isTeacher) {
+                return back()->with('error', 'Anda tidak memiliki akses ke kelas tersebut.');
+            }
+
+            $subject = Subject::firstOrCreate(
+                [
+                    'name' => trim($request->new_subject_name),
+                    'id_class' => $request->id_class,
+                ],
+                [
+                    'created_by' => Auth::id(),
+                ]
+            );
+            $subjectId = $subject->id;
+        }
+
         Topic::create([
-            'title' => $request->title,
+            'title' => trim($request->title),
             'description' => $request->description,
-            'id_subject' => $request->id_subject,
+            'id_subject' => $subjectId,
             'created_by' => Auth::id(),
         ]);
 
-        return back()->with('success', 'Topik berhasil ditambahkan!');
+        return back()->with('success', 'Topik berhasil ditambahkan! Silakan pilih topik pada dropdown.');
     }
     public function detail($id)
     {
@@ -516,26 +547,30 @@ class guruController extends Controller
     {
         $idGuru = Auth::id();
 
-        // 1) ambil id kelas yang diajar guru ini
+        // 1) Ambil semua ID kelas yang diampu guru (baik dibuat sendiri maupun gabung via token)
         $classIds = DB::table('teacher_classes')
             ->where('id_teacher', $idGuru)
             ->pluck('id_class')
             ->toArray();
 
-        if (empty($classIds)) {
-            $rows = collect();
-            $questionsMap = collect();
-            return view('guru.dataaktivitas', compact('rows', 'questionsMap'));
-        }
+        $teacherClasses = Classes::whereIn('id', $classIds)->orderBy('name')->get();
+        $subjects = Subject::with('classes')->whereIn('id_class', $classIds)->orderBy('name')->get();
 
-        // 2) ambil topik beserta subject + classes, tapi hanya yg subject.id_class ada di $classIds
+        // Ambil semua topik di kelas guru (tidak dibatasi created_by)
         $topics = Topic::with(['activities', 'subject.classes'])
             ->whereHas('subject', function ($q) use ($classIds) {
                 $q->whereIn('id_class', $classIds);
             })
+            ->orderBy('title')
             ->get();
 
-        // 3) flatten activities ke collection $rows (sertakan semester & class_name)
+        if (empty($classIds)) {
+            $rows = collect();
+            $questionsMap = collect();
+            return view('guru.dataaktivitas', compact('rows', 'questionsMap', 'topics', 'subjects', 'teacherClasses'));
+        }
+
+        // 2) Susun daftar aktivitas
         $rows = collect();
         foreach ($topics as $topic) {
             $subject = $topic->subject;
@@ -543,6 +578,33 @@ class guruController extends Controller
             $semester = $subject && $subject->classes ? $subject->classes->semester : null;
 
             foreach ($topic->activities as $a) {
+
+                $isMode2 = $a->evaluation_mode === 'mode2';
+                $isGroup = $a->is_group_activity === 'yes';
+
+                if ($isMode2) {
+                    $types = is_array($a->mode2_question_types) && !empty($a->mode2_question_types)
+                        ? $a->mode2_question_types
+                        : ['MultipleChoice', 'ShortAnswer'];
+                    $availableSoal = Question::where('id_topic', $topic->id)->whereIn('type', $types)->count();
+                    $neededSoal = (int) ($a->jumlah_soal ?? 10);
+                    $isSoalReady = $availableSoal >= $neededSoal;
+                    $soalStatusText = $isSoalReady
+                        ? "Siap ({$availableSoal}/{$neededSoal} bank soal)"
+                        : "Soal belum diterapkan ({$availableSoal}/{$neededSoal})";
+                } else {
+                    $assignedSoal = DB::table('activity_question')->where('id_activity', $a->id)->count();
+                    $isSoalReady = $assignedSoal > 0;
+                    $soalStatusText = $isSoalReady
+                        ? "Siap ({$assignedSoal} soal diatur)"
+                        : "Soal belum diatur";
+                }
+
+                $groupCount = $isGroup
+                    ? DB::table('activity_groups')->where('id_activity', $a->id)->count()
+                    : null;
+                $isGroupReady = !$isGroup || ($groupCount > 0);
+
                 $rows->push((object) [
                     'id' => $a->id,
                     'title' => $a->title,
@@ -558,66 +620,55 @@ class guruController extends Controller
                     'created_at' => $a->created_at,
                     'is_group_activity' => $a->is_group_activity,
                     'evaluation_mode' => $a->evaluation_mode,
+                    'is_soal_ready'    => $isSoalReady,
+                    'soal_status_text' => $soalStatusText,
+                    'is_group_ready'   => $isGroupReady,
+                    'group_count'      => $groupCount,
                 ]);
-                // Urutkan dari aktivitas yang paling baru dibuat
-                $rows = $rows->sortByDesc('created_at')->values();
             }
         }
+        $rows = $rows->sortByDesc('created_at')->values();
 
         if ($rows->isEmpty()) {
             $questionsMap = collect();
-            return view('guru.dataaktivitas', compact('rows', 'questionsMap'));
+            return view('guru.dataaktivitas', compact('rows', 'questionsMap', 'topics', 'subjects', 'teacherClasses'));
         }
 
-        // 4) ambil semua id activity yang muncul di $rows
+        // 3) Ambil relasi soal untuk setiap aktivitas
         $activityIds = $rows->pluck('id')->unique()->values()->all();
-
-        // 5) ambil pivot activity_question untuk activity-activity ini
         $activityQuestions = DB::table('activity_question')
             ->whereIn('id_activity', $activityIds)
             ->get();
 
-        // 6) ambil semua id_question dari pivot -> query semua Question yang terkait
         $questionIds = $activityQuestions->pluck('id_question')->unique()->filter()->values()->all();
-
-        // jika tidak ada questionIds, buat map kosong
         if (empty($questionIds)) {
             $questionsMap = collect();
-            return view('guru.dataaktivitas', compact('rows', 'questionsMap'));
+            return view('guru.dataaktivitas', compact('rows', 'questionsMap', 'topics', 'subjects', 'teacherClasses'));
         }
 
-        // 7) ambil semua soal yang terkait (tanpa membatasi created_by)
         $questionsAll = Question::whereIn('id', $questionIds)->get()->keyBy('id');
 
-        // 8) build questionsMap: [id_activity => Collection(Question models)]
         $questionsMap = [];
         foreach ($activityQuestions as $aq) {
             $aid = $aq->id_activity ?? null;
             $qid = $aq->id_question ?? null;
-            if (!$aid || !$qid)
-                continue;
+            if (!$aid || !$qid) continue;
 
             if (!isset($questionsMap[$aid])) {
                 $questionsMap[$aid] = collect();
             }
-
-            // push soal bila ada di $questionsAll
             if (isset($questionsAll[$qid])) {
                 $questionsMap[$aid]->push($questionsAll[$qid]);
             }
         }
 
-        // pastikan setiap entry adalah Collection
         foreach ($questionsMap as $k => $v) {
             $questionsMap[$k] = collect($v);
         }
-
-        // convert ke collection agar view konsisten
         $questionsMap = collect($questionsMap);
 
-        return view('guru.dataaktivitas', compact('rows', 'questionsMap'));
+        return view('guru.dataaktivitas', compact('rows', 'questionsMap', 'topics', 'subjects', 'teacherClasses'));
     }
-
 
     /**
      * Menyimpan aktivitas baru.
@@ -745,42 +796,85 @@ class guruController extends Controller
     {
         $request->validate([
             'title' => ['required', 'string', 'max:255'],
-
             'deadline' => ['nullable', 'date'],
-
             'id_topic' => ['required', 'exists:topics,id'],
-
             'addaptive' => ['required', 'in:yes,no'],
-
             'durasi_pengerjaan' => ['nullable', 'integer', 'min:1'],
-
             'kkm' => ['required', 'integer', 'min:0', 'max:100'],
-
             'is_group_activity' => ['required', 'in:yes,no'],
+
+            // Opsional jika dikirim dari modal edit
+            'evaluation_mode' => ['nullable', 'in:mode1,mode2'],
+            'jumlah_soal' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'mode2_question_types' => ['nullable', 'array'],
+            'mode2_question_types.*' => ['in:MultipleChoice,ShortAnswer'],
+            'mode2_random_questions' => ['nullable', 'boolean'],
+            'mode2_random_order' => ['nullable', 'boolean'],
         ]);
 
         $aktivitas = Activity::findOrFail($id);
+        $mode = $request->input('evaluation_mode', $aktivitas->evaluation_mode ?? 'mode1');
 
         $aktivitas->update([
             'title' => $request->title,
-
             'deadline' => $request->deadline,
-
-            // INI YANG SEBELUMNYA HILANG
             'id_topic' => $request->id_topic,
-
             'addaptive' => $request->addaptive,
-
             'kkm' => $request->kkm,
-
             'durasi_pengerjaan' => $request->durasi_pengerjaan ?? null,
-
             'is_group_activity' => $request->is_group_activity,
+            'evaluation_mode' => $mode,
+
+            // Pertahankan konfigurasi Mode 2 jika tidak dikirim ulang oleh modal edit
+            'jumlah_soal' => $mode === 'mode2'
+                ? ($request->input('jumlah_soal') ?? $aktivitas->jumlah_soal ?? 10)
+                : null,
+            'mode2_question_types' => $mode === 'mode2'
+                ? ($request->has('mode2_question_types') ? $request->mode2_question_types : $aktivitas->mode2_question_types)
+                : null,
+            'mode2_random_questions' => $mode === 'mode2'
+                ? ($request->has('mode2_random_questions') ? $request->boolean('mode2_random_questions') : ($aktivitas->mode2_random_questions ?? true))
+                : true,
+            'mode2_random_order' => $mode === 'mode2'
+                ? ($request->has('mode2_random_order') ? $request->boolean('mode2_random_order') : ($aktivitas->mode2_random_order ?? true))
+                : true,
         ]);
+
+        // Cek kesiapan soal & kelompok setelah aktivitas diperbarui
+        $catatan = [];
+
+        if ($mode === 'mode2') {
+            $types = is_array($aktivitas->mode2_question_types) && !empty($aktivitas->mode2_question_types)
+                ? $aktivitas->mode2_question_types
+                : ['MultipleChoice', 'ShortAnswer'];
+            $availableSoal = Question::where('id_topic', $aktivitas->id_topic)->whereIn('type', $types)->count();
+            $neededSoal = (int) ($aktivitas->jumlah_soal ?? 10);
+
+            if ($availableSoal < $neededSoal) {
+                $catatan[] = "bank soal pada topik ini baru tersedia {$availableSoal} dari {$neededSoal} soal yang dibutuhkan";
+            }
+        } else {
+            $assignedSoal = DB::table('activity_question')->where('id_activity', $aktivitas->id)->count();
+            if ($assignedSoal === 0) {
+                $catatan[] = "soal untuk aktivitas ini belum diatur";
+            }
+        }
+
+        if ($aktivitas->is_group_activity === 'yes') {
+            $groupCount = DB::table('activity_groups')->where('id_activity', $aktivitas->id)->count();
+            if ($groupCount === 0) {
+                $catatan[] = "pembagian kelompok belum dibuat";
+            }
+        }
+
+        $pesan = 'Aktivitas berhasil diperbarui.';
+        if (!empty($catatan)) {
+            $pesan .= ' Catatan: ' . implode(' dan ', $catatan) . ' agar siswa dapat mulai mengerjakan.';
+        }
 
         return redirect()
             ->route('guru.aktivitas.tampil')
-            ->with('success', 'Aktivitas berhasil diperbarui.');
+            ->with('success', $pesan);
     }
 
     /**

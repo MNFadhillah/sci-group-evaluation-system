@@ -294,7 +294,7 @@
                                     for="student{{ $student->id }}"
                                 >
 
-                                    {{ $student->name }}
+                                    {{ $student->name }} <small class="text-muted">({{ $student->email }})</small>
 
                                     @if($isAssigned)
                                         <span class="text-muted">

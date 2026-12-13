@@ -9,18 +9,22 @@ use Illuminate\Support\Facades\DB;
 
 class SoalController extends Controller
 {
-
-  public function showGenerator()
+  private function getTeacherTopicsAndLevels(int $guruId): array
   {
-    $guruId = Auth::id();
-
     $topics = DB::table('topics')
       ->join('subject', 'topics.id_subject', '=', 'subject.id')
       ->join('classes', 'subject.id_class', '=', 'classes.id')
       ->join('teacher_classes', 'classes.id', '=', 'teacher_classes.id_class')
       ->where('teacher_classes.id_teacher', $guruId)
-      ->select('topics.id', 'topics.title', 'classes.level as jenjang')
+      ->select(
+        'topics.id',
+        'topics.title',
+        'subject.name as subject_name',
+        'classes.name as class_name',
+        'classes.level as jenjang'
+      )
       ->distinct()
+      ->orderBy('classes.name')
       ->orderBy('topics.title')
       ->get();
 
@@ -32,217 +36,159 @@ class SoalController extends Controller
       ->orderBy('classes.level')
       ->pluck('classes.level');
 
-    return view('guru.generateSoal', compact('topics', 'jenjangList'));
+    return [$topics, $jenjangList];
   }
+
+  public function showGenerator()
+  {
+    [$topics, $jenjangList] = $this->getTeacherTopicsAndLevels(Auth::id());
+
+    return view('guru.generateSoal', [
+      'topics' => $topics,
+      'jenjangList' => $jenjangList,
+      'jumlahInput' => 10,
+      'selectedTargetMode' => 'mode2',
+    ]);
+  }
+
   public function generateAI(Request $request)
   {
-    $guruId = Auth::id();
-
     $request->validate([
       'topic' => 'required|integer|exists:topics,id',
       'jenjang' => 'required|string',
-      'jumlah' => 'required|integer|min:3|max:30',
+      'jumlah' => 'required|integer|min:1|max:50',
+      'target_mode' => 'nullable|in:mode2,mode1_essay,all',
     ], [
       'topic.required' => 'Topik wajib dipilih.',
+      'jenjang.required' => 'Jenjang wajib dipilih.',
+      'jumlah.required' => 'Jumlah soal wajib diisi.',
     ]);
 
+    [$topics, $jenjangList] = $this->getTeacherTopicsAndLevels(Auth::id());
     $topic = Topic::findOrFail($request->topic);
-
-    $topics = DB::table('topics')
-      ->join('subject', 'topics.id_subject', '=', 'subject.id')
-      ->join('classes', 'subject.id_class', '=', 'classes.id')
-      ->join('teacher_classes', 'classes.id', '=', 'teacher_classes.id_class')
-      ->where('teacher_classes.id_teacher', $guruId)
-      ->select('topics.id', 'topics.title', 'classes.level as jenjang')
-      ->distinct()
-      ->orderBy('topics.title')
-      ->get();
-
-    $jenjangList = [$request->jenjang];
     $selectedJenjang = $request->jenjang;
     $jumlah = (int) $request->jumlah;
+    $targetMode = $request->input('target_mode', 'mode2');
 
-    // prompt sesuai instruksi kamu
-    $prompt = <<<PROMPT
-Tolong buatkan soal dan jawaban untuk topik {$topic->title} jenjang {$selectedJenjang} dengan catatan:
-- format JSON
-- Total ada {$jumlah} soal setiap tingkat kesulitan mudah, sedang, dan sulit., 
-- format pertanyaan terdiri dari URL (gambar) dan teks. Pertanyaan tanpa gambar dapat mengisi URL dengan null.
-- Pertahankan id_topic sesuai dengan ID topik yang diberikan: {$topic->id}
-- MC_option (multiple choice option) format: [{\"a\": {url, teks}, ..., \"e\": {url, teks}}]. Pilihan ganda memiliki 5 opsi (a sampai e)
-- SA_option (shortanswer option) berisi 3 pilihan jawaban isian singkat dengan format [jawaban1, jawaban2, jawaban3].
-- Selain pilihan ganda dan isian singkat, buat juga beberapa soal Essay (uraian).
-- Soal Essay TIDAK memerlukan kunci jawaban (SA_option dikosongkan/tidak perlu disertakan), karena akan diperiksa manual oleh guru.
-- Distribusikan jenis soal secara merata: campuran MultipleChoice, ShortAnswer, dan Essay di setiap tingkat kesulitan.
-
-ikuti contoh dibawah ini :
-
+    // Sesuaikan instruksi jenis soal & contoh skema JSON berdasarkan pilihan guru
+    if ($targetMode === 'mode2') {
+      $aturanJenis = <<<TXT
+4. Jenis soal HANYA boleh campuran "MultipleChoice" dan "ShortAnswer" secara proporsional (JANGAN membuat soal bertipe "Essay" karena untuk kuis auto-grading):
+   - "MultipleChoice": wajib memiliki 5 opsi ("a" sampai "e") di dalam "MC_option" dan 1 huruf kunci jawaban kecil ("a"-"e") di "MC_Answer".
+   - "ShortAnswer": wajib memiliki array variasi jawaban benar di "SA_option".
+TXT;
+      $contohJson = <<<JSON
 [
   {
-    "id_topic":"{$topic->id}",
+    "id_topic": "{$topic->id}",
     "difficulty": "mudah",
     "type": "MultipleChoice",
     "pertanyaan": {
-      "text": "Diagram ini menunjukkan komponen-komponen dasar sistem operasi. Komponen inti (core) yang berada di pusat dan bertugas mengelola sulitware secara langsung disebut...",
-      "url": "https://i.imgur.com/eYf0k7w.png"
+      "text": "Contoh pertanyaan pilihan ganda?",
+      "url": null
     },
     "MC_option": [
-      {"a": {"teks": "Kernel", "url": null}},
-      {"b": {"teks": "GUI (Graphical User Interface)", "url": null}},
-      {"c": {"teks": "Shell", "url": null}},
-      {"d": {"teks": "API (Application Programming Interface)", "url": null}},
-      {"e": {"teks": "Driver Perangkat", "url": null}}
+      {"a": {"teks": "Opsi A", "url": null}},
+      {"b": {"teks": "Opsi B", "url": null}},
+      {"c": {"teks": "Opsi C", "url": null}},
+      {"d": {"teks": "Opsi D", "url": null}},
+      {"e": {"teks": "Opsi E", "url": null}}
     ],
     "MC_Answer": "a"
   },
-
   {
-    "id_topic":"{$topic->id}",
-    "difficulty": "mudah",
-    "type": "MultipleChoice",
-    "pertanyaan": {
-      "text": "Dalam terminologi sistem operasi, apa perbedaan fundamental antara 'Program' dan 'Proses'?",
-      "url": null
-    },
-    "MC_option": [
-      {"a": {"teks": "Program adalah perangkat lunak, Proses adalah perangkat keras.", "url": null}},
-      {"b": {"teks": "Program adalah file di disk, Proses adalah program yang sedang dieksekusi di memori.", "url": null}},
-      {"c": {"teks": "Program ditulis dalam bahasa tingkat tinggi, Proses dalam bahasa mesin.", "url": null}},
-      {"d": {"teks": "Program memiliki banyak proses, tetapi proses hanya memiliki satu program.", "url": null}},
-      {"e": {"teks": "Tidak ada perbedaan, keduanya adalah istilah yang sinonim.", "url": null}}
-    ],
-    "MC_Answer": "b"
-  },
-
-  {
-    "id_topic":"{$topic->id}",
-    "difficulty": "mudah",
-    "type": "ShortAnswer",
-    "pertanyaan": {
-      "text": "Gambar ini menunjukkan antarmuka pengguna yang umum. Apa nama mode interaksi di mana pengguna mengetikkan perintah teks alih-alih mengklik ikon?",
-      "url": "https://i.imgur.com/1aW9oXp.png"
-    },
-    "SA_option": ["CLI", "Command Line Interface", "Terminal"]
-  },
-
-  {
-    "id_topic":"{$topic->id}",
-    "difficulty": "sedang",
-    "type": "MultipleChoice",
-    "pertanyaan": {
-      "text": "Diagram ini menunjukkan transisi state sebuah proses. Transisi dari 'Running' ke 'Waiting' (atau 'Blocked') biasanya terjadi ketika sebuah proses...",
-      "url": "https://i.imgur.com/GzB1vNq.png"
-    },
-    "MC_option": [
-      {"a": {"teks": "Selesai dieksekusi.", "url": null}},
-      {"b": {"teks": "Meminta operasi I/O (misalnya, membaca file).", "url": null}},
-      {"c": {"teks": "Dipilih oleh CPU scheduler untuk berjalan.", "url": null}},
-      {"d": {"teks": "Waktu 'quantum'-nya habis (pada Round Robin).", "url": null}},
-      {"e": {"teks": "Membuat proses anak (child process) baru.", "url": null}}
-    ],
-    "MC_Answer": "b"
-  },
-
-  {
-    "id_topic":"{$topic->id}",
-    "difficulty": "sedang",
-    "type": "MultipleChoice",
-    "pertanyaan": {
-      "text": "Manakah di antara algoritma penjadwalan CPU berikut yang bersifat 'non-preemptive', yang berarti sekali proses mendapatkan CPU, proses tersebut akan berjalan sampai selesai atau sampai ia melepaskannya secara sukarela (misal, untuk I/O)?",
-      "url": null
-    },
-    "MC_option": [
-      {"a": {"teks": "Round Robin (RR)", "url": null}},
-      {"b": {"teks": "Shortest Remaining Time First (SRTF)", "url": null}},
-      {"c": {"teks": "First-Come, First-Served (FCFS)", "url": null}},
-      {"d": {"teks": "Multilevel Feedback Queue", "url": null}},
-      {"e": {"teks": "Priority Scheduling (Preemptive version)", "url": null}}
-    ],
-    "MC_Answer": "c"
-  },
-
-  {
-    "id_topic":"{$topic->id}",
+    "id_topic": "{$topic->id}",
     "difficulty": "sedang",
     "type": "ShortAnswer",
     "pertanyaan": {
-      "text": "Dalam manajemen memori virtual, apa istilah untuk kondisi di mana sistem menghabiskan sebagian besar waktunya untuk memindahkan halaman (pages) antara RAM dan disk (swapping) sehingga kinerja sistem menurun drastis?",
+      "text": "Contoh pertanyaan isian singkat?",
       "url": null
     },
-    "SA_option": ["Thrashing", "thrashing", "Trashing"]
-  },
-
+    "SA_option": ["Jawaban 1", "Jawaban 2"]
+  }
+]
+JSON;
+    } elseif ($targetMode === 'mode1_essay') {
+      $aturanJenis = <<<TXT
+4. Jenis soal HANYA bertipe "Essay" (uraian/studi kasus analitis untuk dikerjakan secara berkelompok):
+   - "Essay": tidak perlu menyertakan "MC_option", "MC_Answer", maupun "SA_option".
+TXT;
+      $contohJson = <<<JSON
+[
   {
-    "id_topic":"{$topic->id}",
-    "difficulty": "sulit",
-    "type": "MultipleChoice",
-    "pertanyaan": {
-      "text": "Perhatikan Resource Allocation Graph (RAG) pada gambar. Panah dari proses ke resource berarti 'request', dan panah dari resource ke proses berarti 'held'. Kondisi apa yang paling tepat digambarkan oleh graf ini?",
-      "url": "https://i.imgur.com/8pZqjR1.png"
-    },
-    "MC_option": [
-      {"a": {"teks": "Sistem dalam 'Safe State' (Aman).", "url": null}},
-      {"b": {"teks": "Terjadi 'Starvation' pada P1.", "url": null}},
-      {"c": {"teks": "Terjadi 'Deadlock' yang melibatkan P1 dan P2.", "url": null}},
-      {"d": {"teks": "Ini adalah contoh 'Race Condition'.", "url": null}},
-      {"e": {"teks": "Semua proses akan selesai tanpa masalah.", "url": null}}
-    ],
-    "MC_Answer": "c"
-  },
-
-  {
-    "id_topic":"{$topic->id}",
-    "difficulty": "sulit",
-    "type": "MultipleChoice",
-    "pertanyaan": {
-      "text": "Dalam konteks sinkronisasi proses, sebuah 'Semaphore' biner (juga dikenal sebagai 'mutex') memiliki dua operasi atomik: wait(S) dan signal(S). Operasi wait(S) (atau P(S)) berfungsi untuk...",
-      "url": null
-    },
-    "MC_option": [
-      {"a": {"teks": "Menambah nilai S dan membangunkan satu proses yang menunggu (jika ada).", "url": null}},
-      {"b": {"teks": "Selalu membuat proses pemanggil tidur (block) selama S detik.", "url": null}},
-      {"c": {"teks": "Memeriksa S. Jika S > 0, menguranginya (S--). Jika S <= 0, proses pemanggil menunggu (block).", "url": null}},
-      {"d": {"teks": "Memeriksa S. Jika S > 0, proses pemanggil menunggu (block). Jika S <= 0, melanjutkannya.", "url": null}},
-      {"e": {"teks": "Mereset nilai S kembali ke 1, tidak peduli kondisi sebelumnya.", "url": null}}
-    ],
-    "MC_Answer": "c"
-  },
-
-  {
-    "id_topic":"{$topic->id}",
-    "difficulty": "sulit",
-    "type": "ShortAnswer",
-    "pertanyaan": {
-      "text": "Diagram Gantt ini menunjukkan eksekusi tiga proses (P1, P2, P3) menggunakan algoritma Round Robin (RR). Berdasarkan pola eksekusi yang terlihat (P1, P2, P3, lalu P1 lagi, dst.), berapa 'time quantum' yang digunakan?",
-      "url": "https://i.imgur.com/kRjA7zG.png"
-    },
-    "SA_option": ["4", "4 unit", "4ms"]
-  },
-    
-
-  {
-    "id_topic":"{$topic->id}",
+    "id_topic": "{$topic->id}",
     "difficulty": "sedang",
     "type": "Essay",
     "pertanyaan": {
-      "text": "Jelaskan perbedaan antara proses (process) dan thread dalam sistem operasi, serta berikan satu contoh kasus penggunaan multithreading.",
-      "url": null
-    }
-  },
-
-  {
-    "id_topic":"{$topic->id}",
-    "difficulty": "sulit",
-    "type": "Essay",
-    "pertanyaan": {
-      "text": "Sebuah sistem memiliki 3 proses yang saling meminta resource sehingga terjadi deadlock. Jelaskan dua strategi (selain pencegahan) yang dapat digunakan sistem operasi untuk menangani situasi ini, lengkap dengan mekanismenya.",
+      "text": "Contoh studi kasus atau pertanyaan uraian mendalam untuk diskusi kelompok?",
       "url": null
     }
   }
 ]
+JSON;
+    } else {
+      $aturanJenis = <<<TXT
+4. Distribusikan jenis soal ("MultipleChoice", "ShortAnswer", "Essay") secara merata:
+   - "MultipleChoice": wajib memiliki 5 opsi ("a" sampai "e") di dalam "MC_option" dan 1 huruf kunci jawaban kecil ("a"-"e") di "MC_Answer".
+   - "ShortAnswer": wajib memiliki array variasi jawaban benar di "SA_option".
+   - "Essay": tidak perlu menyertakan "MC_option", "MC_Answer", maupun "SA_option".
+TXT;
+      $contohJson = <<<JSON
+[
+  {
+    "id_topic": "{$topic->id}",
+    "difficulty": "mudah",
+    "type": "MultipleChoice",
+    "pertanyaan": {
+      "text": "Contoh pertanyaan pilihan ganda?",
+      "url": null
+    },
+    "MC_option": [
+      {"a": {"teks": "Opsi A", "url": null}},
+      {"b": {"teks": "Opsi B", "url": null}},
+      {"c": {"teks": "Opsi C", "url": null}},
+      {"d": {"teks": "Opsi D", "url": null}},
+      {"e": {"teks": "Opsi E", "url": null}}
+    ],
+    "MC_Answer": "a"
+  },
+  {
+    "id_topic": "{$topic->id}",
+    "difficulty": "sedang",
+    "type": "ShortAnswer",
+    "pertanyaan": {
+      "text": "Contoh pertanyaan isian singkat?",
+      "url": null
+    },
+    "SA_option": ["Jawaban 1", "Jawaban 2"]
+  },
+  {
+    "id_topic": "{$topic->id}",
+    "difficulty": "sulit",
+    "type": "Essay",
+    "pertanyaan": {
+      "text": "Contoh pertanyaan uraian/essay?",
+      "url": null
+    }
+  }
+]
+JSON;
+    }
 
+    $prompt = <<<PROMPT
+Buatkan TEPAT {$jumlah} butir soal untuk topik "{$topic->title}" jenjang {$selectedJenjang}.
+
+ATURAN WAJIB:
+1. Keluaran HANYA berupa JSON Array murni yang valid berisi TEPAT {$jumlah} objek soal.
+2. Nilai "id_topic" pada setiap objek WAJIB diisi "{$topic->id}".
+3. Distribusikan tingkat kesulitan ("mudah", "sedang", "sulit") secara proporsional hingga total seluruh soal berjumlah {$jumlah} butir.
+{$aturanJenis}
+5. Field "pertanyaan" berbentuk objek {"text": "Isi pertanyaan...", "url": null}.
+
+Gunakan struktur skema JSON berikut sebagai acuan format saja (tetap hasilkan TEPAT {$jumlah} soal):
+
+{$contohJson}
 PROMPT;
-
 
     return view('guru.generateSoal', [
       'topics' => $topics,
@@ -251,60 +197,85 @@ PROMPT;
       'selectedJenjang' => $selectedJenjang,
       'jenjangList' => $jenjangList,
       'jumlahInput' => $jumlah,
+      'selectedTargetMode' => $targetMode,
     ]);
   }
+
   public function importQuestionJson(Request $request)
   {
-    // Pastikan mode upload dipilih
     $mode = $request->upload_mode;
-    $json = null;
+    $rawContent = null;
 
-    if ($mode === "paste") {
-
-      $request->validate([
-        'json_text' => 'required'
-      ]);
-
-      $json = json_decode($request->json_text, true);
-    } elseif ($mode === "file") {
-
-      $request->validate([
-        'file' => 'required|file|mimes:json,txt'
-      ]);
-
-      $json = json_decode(file_get_contents($request->file('file')), true);
+    if ($mode === 'paste') {
+      $request->validate(['json_text' => 'required|string']);
+      $rawContent = $request->json_text;
+    } elseif ($mode === 'file') {
+      $request->validate(['file' => 'required|file|mimes:json,txt']);
+      $rawContent = file_get_contents($request->file('file')->getRealPath());
     } else {
       return back()->with('error', 'Metode import tidak dikenali.');
     }
 
-    // Validasi JSON
+    // Bersihkan blok markdown ```json ... ``` jika hasil copy-paste langsung dari AI
+    $cleanJson = trim((string) $rawContent);
+    $cleanJson = preg_replace('/^```(?:json)?\s*/i', '', $cleanJson);
+    $cleanJson = preg_replace('/\s*```$/', '', $cleanJson);
+
+    $json = json_decode($cleanJson, true);
+
     if (!is_array($json)) {
-      return back()->with('error', 'Format JSON tidak valid.');
+      return back()->with('error', 'Format JSON tidak valid. Pastikan teks diawali [ dan diakhiri ].');
     }
 
-    // ===== SIMPAN DATA KE DATABASE =====
     $importedCount = 0;
 
     foreach ($json as $item) {
-
-      // Validasi minimal per item
       if (
-        !isset($item['id_topic']) ||
-        !isset($item['type']) ||
-        !isset($item['difficulty']) ||
-        !isset($item['pertanyaan'])
+        !isset($item['id_topic'], $item['type'], $item['difficulty'], $item['pertanyaan']) ||
+        !in_array($item['type'], ['MultipleChoice', 'ShortAnswer', 'Essay'], true)
       ) {
-        continue; // lewati item yang rusak
+        continue;
+      }
+
+      $topicId = (int) $item['id_topic'];
+      if (!Topic::where('id', $topicId)->exists()) {
+        continue;
+      }
+
+      $difficulty = strtolower(trim((string) $item['difficulty']));
+      if (!in_array($difficulty, ['mudah', 'sedang', 'sulit'], true)) {
+        $difficulty = 'sedang';
+      }
+
+      $pertanyaanRaw = is_array($item['pertanyaan'])
+        ? $item['pertanyaan']
+        : ['text' => (string) $item['pertanyaan'], 'url' => null];
+
+      $questionPayload = [
+        'text' => $pertanyaanRaw['text'] ?? '',
+        'URL'  => $pertanyaanRaw['URL'] ?? ($pertanyaanRaw['url'] ?? null),
+      ];
+
+      $mcOption = null;
+      $saAnswer = null;
+      $mcAnswer = null;
+
+      if ($item['type'] === 'MultipleChoice') {
+        $mcOption = isset($item['MC_option']) ? json_encode($item['MC_option']) : null;
+        $mcAnswer = isset($item['MC_Answer']) ? strtolower(trim((string) $item['MC_Answer'])) : null;
+      } elseif ($item['type'] === 'ShortAnswer') {
+        $saRaw = $item['SA_option'] ?? ($item['SA_answer'] ?? null);
+        $saAnswer = is_array($saRaw) ? json_encode(array_values($saRaw)) : null;
       }
 
       DB::table('question')->insert([
-        'id_topic' => $item['id_topic'],
-        'type' => $item['type'],
-        'difficulty' => strtolower($item['difficulty']),
-        'question' => json_encode($item['pertanyaan']),
-        'MC_option' => isset($item['MC_option']) ? json_encode($item['MC_option']) : null,
-        'SA_answer' => isset($item['SA_option']) ? json_encode($item['SA_option']) : null,
-        'MC_answer' => $item['MC_Answer'] ?? null,
+        'id_topic'   => $topicId,
+        'type'       => $item['type'],
+        'difficulty' => $difficulty,
+        'question'   => json_encode($questionPayload),
+        'MC_option'  => $mcOption,
+        'SA_answer'  => $saAnswer,
+        'MC_answer'  => $mcAnswer,
         'created_by' => Auth::id(),
         'created_at' => now(),
         'updated_at' => now(),
@@ -313,14 +284,13 @@ PROMPT;
       $importedCount++;
     }
 
-    // Jika tidak ada yang berhasil diimport
     if ($importedCount === 0) {
-      return back()->with('error', 'Tidak ada soal yang berhasil diimpor. Periksa struktur JSON.');
+      return back()->with('error', 'Tidak ada soal yang berhasil diimpor. Periksa kembali struktur JSON dan ID Topik.');
     }
 
     return back()->with([
-      'success' => 'Soal berhasil diimpor ke database',
-      'imported_count' => $importedCount
+      'success' => "Berhasil mengimpor {$importedCount} soal sekaligus ke Bank Soal!",
+      'imported_count' => $importedCount,
     ]);
   }
 }

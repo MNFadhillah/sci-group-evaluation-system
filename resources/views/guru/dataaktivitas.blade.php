@@ -14,17 +14,17 @@
     </div>
 
     @if (session('success'))
-        <div class="alert alert-success text-center shadow-sm">{{ session('success') }}</div>
+    <div class="alert alert-success text-center shadow-sm">{{ session('success') }}</div>
     @endif
     @if ($errors->any())
-        <div class="alert alert-danger shadow-sm">
-            <strong>Gagal menyimpan aktivitas:</strong>
-            <ul class="mb-0 mt-1">
-                @foreach ($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
+    <div class="alert alert-danger shadow-sm">
+        <strong>Gagal menyimpan aktivitas:</strong>
+        <ul class="mb-0 mt-1">
+            @foreach ($errors->all() as $error)
+            <li>{{ $error }}</li>
+            @endforeach
+        </ul>
+    </div>
     @endif
 
     {{-- FORM TAMBAH AKTIVITAS --}}
@@ -44,30 +44,39 @@
                         <input type="text" name="title" class="form-control shadow-sm"
                             placeholder="Masukkan judul aktivitas..." required>
                         @error('title')
-                            <div class="invalid-feedback d-block">{{ $message }}</div>
+                        <div class="invalid-feedback d-block">{{ $message }}</div>
                         @enderror
                     </div>
 
                     <div class="col-md-6">
-                        <label class="form-label fw-semibold">Topik</label>
-                        <select name="id_topic" class="form-select shadow-sm" required>
-                            <option value="">Pilih Topik</option>
-                            @foreach (\App\Models\Topic::with('subject')->where('created_by', Auth::id())->get() as $topicOption)
-                                <option value="{{ $topicOption->id }}">
-                                    {{ $topicOption->title }} ({{ $topicOption->subject->name ?? 'Tanpa Subject' }})
-                                </option>
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label for="id_topic" class="form-label mb-0">Topik Pembelajaran <span class="text-danger">*</span></label>
+                            <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalTambahTopikAktivitas">
+                                <i class="bi bi-plus-circle me-1"></i> Buat Topik Baru
+                            </button>
+                        </div>
+
+                        <select name="id_topic" id="id_topic" class="form-select" required>
+                            <option value="">-- Pilih Topik --</option>
+                            @foreach($topics as $t)
+                            <option value="{{ $t->id }}" {{ old('id_topic') == $t->id ? 'selected' : '' }}>
+                                [{{ $t->subject->classes->name ?? 'Tanpa Kelas' }}] {{ $t->subject->name ?? '-' }} — {{ $t->title }}
+                            </option>
                             @endforeach
                         </select>
-                        @error('id_topic')
-                            <div class="invalid-feedback d-block">{{ $message }}</div>
-                        @enderror
+
+                        @if($topics->isEmpty())
+                        <div class="form-text text-danger">
+                            Belum ada topik pada kelas Anda. Klik tombol <strong>"Buat Topik Baru"</strong> di kanan atas kolom ini terlebih dahulu.
+                        </div>
+                        @endif
                     </div>
 
                     <div class="col-md-4">
                         <label class="form-label fw-semibold">Deadline</label>
                         <input type="datetime-local" name="deadline" class="form-control shadow-sm" required>
                         @error('deadline')
-                            <div class="invalid-feedback d-block">{{ $message }}</div>
+                        <div class="invalid-feedback d-block">{{ $message }}</div>
                         @enderror
                     </div>
 
@@ -76,7 +85,7 @@
                         <input type="number" name="durasi_pengerjaan" class="form-control shadow-sm" min="1"
                             placeholder="Isi durasi yang Anda inginkan" required>
                         @error('durasi_pengerjaan')
-                            <div class="invalid-feedback d-block">{{ $message }}</div>
+                        <div class="invalid-feedback d-block">{{ $message }}</div>
                         @enderror
                     </div>
 
@@ -85,7 +94,7 @@
                         <input type="number" name="kkm" class="form-control shadow-sm" min="0"
                             max="100" placeholder="Isi nilai KKM yang Anda inginkan" required>
                         @error('kkm')
-                            <div class="invalid-feedback d-block">{{ $message }}</div>
+                        <div class="invalid-feedback d-block">{{ $message }}</div>
                         @enderror
                     </div>
                 </div>
@@ -108,7 +117,7 @@
                             </div>
                         </div>
                         @error('is_group_activity')
-                            <div class="text-danger small mt-1">{{ $message }}</div>
+                        <div class="text-danger small mt-1">{{ $message }}</div>
                         @enderror
                     </div>
 
@@ -147,25 +156,26 @@
                                     <div class="card-header bg-primary text-white fw-semibold">
                                         <i class="bi bi-sliders me-2"></i> Konfigurasi Mode 2
                                     </div>
-                                    <div class="card-body">
-                                        <div class="row g-3">
+                                    <div class="card-body p-4">
+                                        {{-- BARIS 1: 3 KOLOM SEJAJAR --}}
+                                        <div class="row g-4 align-items-start">
                                             <div class="col-md-4">
-                                                <label class="form-label fw-semibold">Jumlah Soal</label>
+                                                <label for="jumlah_soal" class="form-label fw-semibold">Jumlah Soal</label>
                                                 <input type="number" name="jumlah_soal" id="jumlah_soal"
                                                     class="form-control" value="10" min="1" max="100">
-                                                <small class="text-muted">Jumlah soal per siswa.</small>
+                                                <small class="text-muted d-block mt-1">Jumlah soal per siswa.</small>
                                             </div>
 
-                                            <div class="col-md-8">
+                                            <div class="col-md-4">
                                                 <label class="form-label fw-semibold">Jenis Soal</label>
-                                                <div class="d-flex gap-4 mt-2">
-                                                    <div class="form-check">
+                                                <div class="d-flex flex-column gap-2 mt-1">
+                                                    <div class="form-check mb-0">
                                                         <input class="form-check-input" type="checkbox"
                                                             name="mode2_question_types[]" value="MultipleChoice"
                                                             id="mode2_mc" checked>
                                                         <label class="form-check-label" for="mode2_mc">Pilihan Ganda</label>
                                                     </div>
-                                                    <div class="form-check">
+                                                    <div class="form-check mb-0">
                                                         <input class="form-check-input" type="checkbox"
                                                             name="mode2_question_types[]" value="ShortAnswer"
                                                             id="mode2_sa" checked>
@@ -175,30 +185,44 @@
                                             </div>
 
                                             <div class="col-md-4">
-                                                <label class="form-label fw-semibold">Pengacakan Soal</label>
-                                                <div class="form-check">
+                                                <label class="form-label fw-semibold mb-1">Sumber Soal :</label>
+                                                <div class="text-dark">Bank Soal</div>
+                                                <input type="hidden" name="mode2_question_source" value="bank">
+                                            </div>
+                                        </div>
+
+                                        <hr class="my-3 text-muted opacity-25">
+
+                                        {{-- BARIS 2: PENGACAKAN (LURUS DENGAN KOLOM ATAS) --}}
+                                        <div class="row g-4 align-items-start">
+                                            <div class="col-md-4">
+                                                <label class="form-label fw-semibold">Variasi Paket Soal</label>
+                                                <div class="form-check mb-0">
                                                     <input class="form-check-input" type="checkbox"
                                                         name="mode2_random_questions" value="1"
                                                         id="mode2_random_questions" checked>
-                                                    <label class="form-check-label" for="mode2_random_questions">Acak soal</label>
+                                                    <label class="form-check-label" for="mode2_random_questions">
+                                                        Acak butir soal per siswa
+                                                    </label>
                                                 </div>
+                                                <small class="text-muted d-block mt-1">
+                                                    Tiap siswa mendapat kombinasi soal berbeda dari bank soal.
+                                                </small>
                                             </div>
 
                                             <div class="col-md-4">
-                                                <label class="form-label fw-semibold">Urutan Soal</label>
-                                                <div class="form-check">
+                                                <label class="form-label fw-semibold">Urutan Tampil Soal</label>
+                                                <div class="form-check mb-0">
                                                     <input class="form-check-input" type="checkbox"
-                                                        name="mode2_random_order" value="1" id="mode2_random_order"
-                                                        checked>
-                                                    <label class="form-check-label" for="mode2_random_order">Acak urutan soal</label>
+                                                        name="mode2_random_order" value="1"
+                                                        id="mode2_random_order" checked>
+                                                    <label class="form-check-label" for="mode2_random_order">
+                                                        Acak nomor urut soal
+                                                    </label>
                                                 </div>
-                                            </div>
-
-                                            <div class="col-md-4">
-                                                <label class="form-label fw-semibold">Sumber Soal</label>
-                                                <select name="mode2_question_source" class="form-select">
-                                                    <option value="bank" selected>Bank Soal</option>
-                                                </select>
+                                                <small class="text-muted d-block mt-1">
+                                                    Posisi nomor soal (No. 1, 2, dst.) diacak di layar siswa.
+                                                </small>
                                             </div>
                                         </div>
                                     </div>
@@ -259,109 +283,126 @@
                         </thead>
                         <tbody>
                             @foreach ($rows as $r)
-                                <tr>
-                                    <td class="text-center align-middle"></td>
-                                    <td class="align-middle">{{ $r->title }}</td>
-                                    <td class="align-middle">
-                                        {{ $r->deadline ? date('Y-m-d H:i', strtotime($r->deadline)) : '-' }}
-                                    </td>
-                                    <td class="align-middle col-title">
-                                        <div class="cell-inner" title="{{ $r->title }}">{{ $r->title }}</div>
-                                    </td>
-                                    <td class="align-middle col-subject hide-sm">
-                                        <div class="cell-inner" title="{{ $r->subject_name ?? '-' }}">
-                                            {{ $r->subject_name ?? '-' }}
-                                        </div>
-                                    </td>
-                                    <td class="align-middle col-class hide-sm">
-                                        <div class="cell-inner" title="{{ $r->class_name ?? '-' }}">
-                                            {{ $r->class_name ?? '-' }}
-                                        </div>
-                                    </td>
-                                    <td class="align-middle text-center">
-                                        @if ($r->semester === 'odd')
-                                            <span class="badge bg-info text-dark">Ganjil</span>
-                                        @elseif($r->semester === 'even')
-                                            <span class="badge bg-secondary">Genap</span>
-                                        @else
-                                            <span>-</span>
-                                        @endif
-                                    </td>
-                                    <td class="align-middle text-center">
-                                        @if ($r->is_group_activity === 'yes')
-                                            <span class="badge bg-primary">
-                                                <i class="bi bi-people-fill me-1"></i> Kelompok
-                                            </span>
-                                        @else
-                                            <span class="badge bg-secondary">
-                                                <i class="bi bi-person-fill me-1"></i> Individu
-                                            </span>
-                                        @endif
-                                    </td>
-                                    <td class="align-middle text-center">
-                                        @if ($r->is_group_activity === 'yes')
-                                            @if (($r->evaluation_mode ?? null) === 'mode2')
-                                                <span class="badge bg-warning text-dark">Mode 2</span>
-                                            @else
-                                                <span class="badge bg-info text-dark">Mode 1</span>
+                            <tr>
+                                <td class="text-center align-middle"></td>
+                                <td class="align-middle">{{ $r->title }}</td>
+                                <td class="align-middle">
+                                    {{ $r->deadline ? date('Y-m-d H:i', strtotime($r->deadline)) : '-' }}
+                                </td>
+                                <td class="align-middle col-title">
+                                    <!-- <div class="cell-inner" title="{{ $r->title }}">{{ $r->title }}</div> -->
+                                    <div class="fw-semibold">{{ $r->title }}</div>
+
+                                    @if(!($r->is_soal_ready ?? true))
+                                    <div>
+                                        <span class="badge bg-warning text-dark mt-1">
+                                            <i class="bi bi-exclamation-triangle me-1"></i> {{ $r->soal_status_text ?? 'Soal belum diatur' }}
+                                        </span>
+                                    </div>
+                                    @endif
+
+                                    @if(!($r->is_group_ready ?? true))
+                                    <div>
+                                        <span class="badge bg-danger mt-1">
+                                            <i class="bi bi-people me-1"></i> Kelompok belum dibagi
+                                        </span>
+                                    </div>
+                                    @endif
+                                </td>
+                                <td class="align-middle col-subject hide-sm">
+                                    <div class="cell-inner" title="{{ $r->subject_name ?? '-' }}">
+                                        {{ $r->subject_name ?? '-' }}
+                                    </div>
+                                </td>
+                                <td class="align-middle col-class hide-sm">
+                                    <div class="cell-inner" title="{{ $r->class_name ?? '-' }}">
+                                        {{ $r->class_name ?? '-' }}
+                                    </div>
+                                </td>
+                                <td class="align-middle text-center">
+                                    @if ($r->semester === 'odd')
+                                    <span class="badge bg-info text-dark">Ganjil</span>
+                                    @elseif($r->semester === 'even')
+                                    <span class="badge bg-secondary">Genap</span>
+                                    @else
+                                    <span>-</span>
+                                    @endif
+                                </td>
+                                <td class="align-middle text-center">
+                                    @if ($r->is_group_activity === 'yes')
+                                    <span class="badge bg-primary">
+                                        <i class="bi bi-people-fill me-1"></i> Kelompok
+                                    </span>
+                                    @else
+                                    <span class="badge bg-secondary">
+                                        <i class="bi bi-person-fill me-1"></i> Individu
+                                    </span>
+                                    @endif
+                                </td>
+                                <td class="align-middle text-center">
+                                    @if ($r->is_group_activity === 'yes')
+                                    @if (($r->evaluation_mode ?? null) === 'mode2')
+                                    <span class="badge bg-warning text-dark">Mode 2</span>
+                                    @else
+                                    <span class="badge bg-info text-dark">Mode 1</span>
+                                    @endif
+                                    @else
+                                    <span class="text-muted">-</span>
+                                    @endif
+                                </td>
+                                <td class="align-middle text-center">
+                                    <div class="dropdown">
+                                        <button class="btn btn-outline-secondary btn-sm dropdown-toggle"
+                                            type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                            <i class="bi bi-three-dots"></i> Aksi
+                                        </button>
+                                        <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                                            <li>
+                                                <button class="dropdown-item" type="button"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#modalEdit{{ $r->id }}">
+                                                    <i class="bi bi-pencil me-2 text-primary"></i> Edit
+                                                </button>
+                                            </li>
+                                            <li>
+                                                <a class="dropdown-item"
+                                                    href="{{ url('/guru/aktivitas/' . $r->id . '/atur-soal?topic=' . $r->topic_id) }}">
+                                                    <i class="bi bi-gear me-2 text-warning"></i> Atur Soal
+                                                </a>
+                                            </li>
+                                            @if ($r->is_group_activity === 'yes')
+                                            <li>
+                                                <a class="dropdown-item"
+                                                    href="{{ route('guru.activity.groups', $r->id) }}">
+                                                    <i class="bi bi-people-fill me-2 text-primary"></i> Kelola Kelompok
+                                                </a>
+                                            </li>
                                             @endif
-                                        @else
-                                            <span class="text-muted">-</span>
-                                        @endif
-                                    </td>
-                                    <td class="align-middle text-center">
-                                        <div class="dropdown">
-                                            <button class="btn btn-outline-secondary btn-sm dropdown-toggle"
-                                                type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                                                <i class="bi bi-three-dots"></i> Aksi
-                                            </button>
-                                            <ul class="dropdown-menu dropdown-menu-end shadow-sm">
-                                                <li>
-                                                    <button class="dropdown-item" type="button"
-                                                        data-bs-toggle="modal"
-                                                        data-bs-target="#modalEdit{{ $r->id }}">
-                                                        <i class="bi bi-pencil me-2 text-primary"></i> Edit
+                                            <li>
+                                                <button class="dropdown-item" type="button"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#lihatSoal{{ $r->id }}">
+                                                    <i class="bi bi-eye me-2 text-info"></i> Lihat Soal
+                                                </button>
+                                            </li>
+                                            <li>
+                                                <hr class="dropdown-divider">
+                                            </li>
+                                            <li>
+                                                <form action="{{ route('guru.aktivitas.hapus', $r->id) }}"
+                                                    method="POST" class="delete-form">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="button"
+                                                        class="dropdown-item text-danger btn-delete">
+                                                        <i class="bi bi-trash me-2"></i> Hapus
                                                     </button>
-                                                </li>
-                                                <li>
-                                                    <a class="dropdown-item"
-                                                        href="{{ url('/guru/aktivitas/' . $r->id . '/atur-soal?topic=' . $r->topic_id) }}">
-                                                        <i class="bi bi-gear me-2 text-warning"></i> Atur Soal
-                                                    </a>
-                                                </li>
-                                                @if ($r->is_group_activity === 'yes')
-                                                    <li>
-                                                        <a class="dropdown-item"
-                                                            href="{{ route('guru.activity.groups', $r->id) }}">
-                                                            <i class="bi bi-people-fill me-2 text-primary"></i> Kelola Kelompok
-                                                        </a>
-                                                    </li>
-                                                @endif
-                                                <li>
-                                                    <button class="dropdown-item" type="button"
-                                                        data-bs-toggle="modal"
-                                                        data-bs-target="#lihatSoal{{ $r->id }}">
-                                                        <i class="bi bi-eye me-2 text-info"></i> Lihat Soal
-                                                    </button>
-                                                </li>
-                                                <li>
-                                                    <hr class="dropdown-divider">
-                                                </li>
-                                                <li>
-                                                    <form action="{{ route('guru.aktivitas.hapus', $r->id) }}"
-                                                        method="POST" class="delete-form">
-                                                        @csrf
-                                                        @method('DELETE')
-                                                        <button type="button"
-                                                            class="dropdown-item text-danger btn-delete">
-                                                            <i class="bi bi-trash me-2"></i> Hapus
-                                                        </button>
-                                                    </form>
-                                                </li>
-                                            </ul>
-                                        </div>
-                                    </td>
-                                </tr>
+                                                </form>
+                                            </li>
+                                        </ul>
+                                    </div>
+                                </td>
+                            </tr>
                             @endforeach
                         </tbody>
                     </table>
@@ -373,229 +414,229 @@
     {{-- KARTU AKTIVITAS (MOBILE) --}}
     <div class="d-block d-md-none">
         @foreach ($rows as $r)
-            <div class="card shadow-sm mb-3 border-0">
-                <div class="card-body">
-                    <h6 class="fw-bold mb-1">{{ $r->title }}</h6>
+        <div class="card shadow-sm mb-3 border-0">
+            <div class="card-body">
+                <h6 class="fw-bold mb-1">{{ $r->title }}</h6>
 
-                    <div class="small text-muted mb-2">
-                        <div class="d-flex align-items-center gap-2">
-                            <i class="bi bi-bookmark text-secondary"></i>
-                            <span><strong>Topik:</strong> {{ $r->topic_title ?? '-' }}</span>
-                        </div>
-                        <div class="d-flex align-items-center gap-2">
-                            <i class="bi bi-journal-bookmark text-secondary"></i>
-                            <span><strong>Mapel:</strong> {{ $r->subject_name ?? '-' }}</span>
-                        </div>
-                        <div class="d-flex align-items-center gap-2">
-                            <i class="bi bi-building text-secondary"></i>
-                            <span><strong>Kelas:</strong> {{ $r->class_name ?? '-' }}</span>
-                        </div>
-                        <div class="d-flex align-items-center gap-2">
-                            <i class="bi bi-clock text-secondary"></i>
-                            <span><strong>Deadline:</strong>
-                                {{ $r->deadline ? date('d M Y H:i', strtotime($r->deadline)) : '-' }}</span>
-                        </div>
+                <div class="small text-muted mb-2">
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="bi bi-bookmark text-secondary"></i>
+                        <span><strong>Topik:</strong> {{ $r->topic_title ?? '-' }}</span>
                     </div>
-
-                    <div class="d-flex flex-wrap gap-2 mb-3">
-                        @if ($r->semester === 'odd')
-                            <span class="badge bg-info text-dark">Ganjil</span>
-                        @elseif($r->semester === 'even')
-                            <span class="badge bg-secondary">Genap</span>
-                        @endif
-
-                        @if ($r->is_group_activity === 'yes')
-                            <span class="badge bg-primary">
-                                <i class="bi bi-people-fill me-1"></i> Kelompok
-                            </span>
-                            @if (($r->evaluation_mode ?? null) === 'mode2')
-                                <span class="badge bg-warning text-dark">Mode 2</span>
-                            @else
-                                <span class="badge bg-info text-dark">Mode 1</span>
-                            @endif
-                        @else
-                            <span class="badge bg-secondary">
-                                <i class="bi bi-person-fill me-1"></i> Individu
-                            </span>
-                        @endif
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="bi bi-journal-bookmark text-secondary"></i>
+                        <span><strong>Mapel:</strong> {{ $r->subject_name ?? '-' }}</span>
                     </div>
-
-                    <div class="d-flex flex-wrap gap-2">
-                        <button class="btn btn-primary btn-sm" data-bs-toggle="modal"
-                            data-bs-target="#modalEdit{{ $r->id }}">
-                            <i class="bi bi-pencil"></i> Edit
-                        </button>
-
-                        <a href="{{ url('/guru/aktivitas/' . $r->id . '/atur-soal?topic=' . $r->topic_id) }}"
-                            class="btn btn-warning btn-sm" title="Atur Soal" aria-label="Atur Soal">
-                            <i class="bi bi-gear"></i> Atur Soal
-                        </a>
-
-                        @if ($r->is_group_activity === 'yes')
-                            <a href="{{ route('guru.activity.groups', $r->id) }}" class="btn btn-primary btn-sm">
-                                <i class="bi bi-people-fill"></i> Kelompok
-                            </a>
-                        @endif
-
-                        <button class="btn btn-info btn-sm text-white" data-bs-toggle="modal"
-                            data-bs-target="#lihatSoal{{ $r->id }}">
-                            <i class="bi bi-eye"></i> Lihat
-                        </button>
-
-                        <form action="{{ route('guru.aktivitas.hapus', $r->id) }}" method="POST"
-                            class="d-inline delete-form">
-                            @csrf
-                            @method('DELETE')
-                            <button type="button" class="btn btn-danger btn-sm btn-delete">
-                                <i class="bi bi-trash"></i>
-                            </button>
-                        </form>
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="bi bi-building text-secondary"></i>
+                        <span><strong>Kelas:</strong> {{ $r->class_name ?? '-' }}</span>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="bi bi-clock text-secondary"></i>
+                        <span><strong>Deadline:</strong>
+                            {{ $r->deadline ? date('d M Y H:i', strtotime($r->deadline)) : '-' }}</span>
                     </div>
                 </div>
+
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    @if ($r->semester === 'odd')
+                    <span class="badge bg-info text-dark">Ganjil</span>
+                    @elseif($r->semester === 'even')
+                    <span class="badge bg-secondary">Genap</span>
+                    @endif
+
+                    @if ($r->is_group_activity === 'yes')
+                    <span class="badge bg-primary">
+                        <i class="bi bi-people-fill me-1"></i> Kelompok
+                    </span>
+                    @if (($r->evaluation_mode ?? null) === 'mode2')
+                    <span class="badge bg-warning text-dark">Mode 2</span>
+                    @else
+                    <span class="badge bg-info text-dark">Mode 1</span>
+                    @endif
+                    @else
+                    <span class="badge bg-secondary">
+                        <i class="bi bi-person-fill me-1"></i> Individu
+                    </span>
+                    @endif
+                </div>
+
+                <div class="d-flex flex-wrap gap-2">
+                    <button class="btn btn-primary btn-sm" data-bs-toggle="modal"
+                        data-bs-target="#modalEdit{{ $r->id }}">
+                        <i class="bi bi-pencil"></i> Edit
+                    </button>
+
+                    <a href="{{ url('/guru/aktivitas/' . $r->id . '/atur-soal?topic=' . $r->topic_id) }}"
+                        class="btn btn-warning btn-sm" title="Atur Soal" aria-label="Atur Soal">
+                        <i class="bi bi-gear"></i> Atur Soal
+                    </a>
+
+                    @if ($r->is_group_activity === 'yes')
+                    <a href="{{ route('guru.activity.groups', $r->id) }}" class="btn btn-primary btn-sm">
+                        <i class="bi bi-people-fill"></i> Kelompok
+                    </a>
+                    @endif
+
+                    <button class="btn btn-info btn-sm text-white" data-bs-toggle="modal"
+                        data-bs-target="#lihatSoal{{ $r->id }}">
+                        <i class="bi bi-eye"></i> Lihat
+                    </button>
+
+                    <form action="{{ route('guru.aktivitas.hapus', $r->id) }}" method="POST"
+                        class="d-inline delete-form">
+                        @csrf
+                        @method('DELETE')
+                        <button type="button" class="btn btn-danger btn-sm btn-delete">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </form>
+                </div>
             </div>
+        </div>
         @endforeach
     </div>
 
     {{-- ================= GLOBAL MODALS ================= --}}
     @foreach ($rows as $r)
-        {{-- MODAL EDIT --}}
-        <div class="modal fade" id="modalEdit{{ $r->id }}" tabindex="-1" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered">
-                <div class="modal-content">
-                    <form action="{{ route('guru.aktivitas.ubah', $r->id) }}" method="POST">
-                        @csrf
-                        @method('PUT')
-                        <div class="modal-header">
-                            <h5 class="modal-title">Edit Aktivitas — {{ $r->title }}</h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                        </div>
-                        <div class="modal-body">
-                            <div class="mb-3">
-                                <label class="form-label">Judul</label>
-                                <input type="text" name="title" class="form-control"
-                                    value="{{ $r->title }}" required>
-                            </div>
-
-                            <div class="mb-3">
-                                <label class="form-label">Deadline</label>
-                                <input type="datetime-local" name="deadline" class="form-control"
-                                    value="{{ $r->deadline ? date('Y-m-d\TH:i', strtotime($r->deadline)) : '' }}">
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label">Durasi (menit)</label>
-                                <input type="number" name="durasi_pengerjaan" class="form-control"
-                                    value="{{ $r->durasi_pengerjaan ?? '' }}" min="1" placeholder="30">
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label">KKM</label>
-                                <input type="number" name="kkm" class="form-control"
-                                    value="{{ $r->kkm }}" min="0" max="100" required>
-                            </div>
-
-                            <div class="mb-3">
-                                <label class="form-label fw-semibold">Jenis Pengerjaan</label>
-                                <div class="form-check">
-                                    <input class="form-check-input" type="radio" name="is_group_activity"
-                                        id="individual_activity_{{ $r->id }}" value="no"
-                                        {{ $r->is_group_activity === 'no' ? 'checked' : '' }}>
-                                    <label class="form-check-label" for="individual_activity_{{ $r->id }}">
-                                        Individu
-                                    </label>
-                                </div>
-                                <div class="form-check">
-                                    <input class="form-check-input" type="radio" name="is_group_activity"
-                                        id="group_activity_{{ $r->id }}" value="yes"
-                                        {{ $r->is_group_activity === 'yes' ? 'checked' : '' }}>
-                                    <label class="form-check-label" for="group_activity_{{ $r->id }}">
-                                        Kelompok
-                                    </label>
-                                </div>
-                            </div>
-
-                            <div class="mb-3">
-                                <label class="form-label">Topik</label>
-                                <select name="id_topic" class="form-select" required>
-                                    @foreach (\App\Models\Topic::with('subject')->where('created_by', Auth::id())->get() as $topicOpt)
-                                        <option value="{{ $topicOpt->id }}"
-                                            {{ $topicOpt->id == $r->topic_id ? 'selected' : '' }}>
-                                            {{ $topicOpt->title }}
-                                            ({{ $topicOpt->subject->name ?? 'Tanpa Subject' }})
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
-                            
-                            {{-- Tetap mematikan mode adaptif untuk modal edit --}}
-                            <input type="hidden" name="addaptive" value="no">
-                            
-                        </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
-                            <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
-
-        {{-- MODAL LIHAT SOAL --}}
-        <div class="modal fade" id="lihatSoal{{ $r->id }}" tabindex="-1" aria-hidden="true">
-            <div class="modal-dialog modal-xl modal-dialog-scrollable">
-                <div class="modal-content border-0 shadow">
-                    <div class="modal-header bg-info text-white">
-                        <h5 class="modal-title">
-                            <i class="bi bi-list-check me-2"></i> Daftar Soal – {{ $r->title }}
-                        </h5>
-                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+    {{-- MODAL EDIT --}}
+    <div class="modal fade" id="modalEdit{{ $r->id }}" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form action="{{ route('guru.aktivitas.ubah', $r->id) }}" method="POST">
+                    @csrf
+                    @method('PUT')
+                    <div class="modal-header">
+                        <h5 class="modal-title">Edit Aktivitas — {{ $r->title }}</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                     </div>
                     <div class="modal-body">
-                        @php
-                            $selectedQuestions = $questionsMap[$r->id] ?? collect();
-                        @endphp
+                        <div class="mb-3">
+                            <label class="form-label">Judul</label>
+                            <input type="text" name="title" class="form-control"
+                                value="{{ $r->title }}" required>
+                        </div>
 
-                        @if ($selectedQuestions->isEmpty())
-                            <div class="text-center text-muted py-4">
-                                <i class="bi bi-inboxes fs-1 d-block mb-2"></i>
-                                Belum ada soal untuk aktivitas ini.
+                        <div class="mb-3">
+                            <label class="form-label">Deadline</label>
+                            <input type="datetime-local" name="deadline" class="form-control"
+                                value="{{ $r->deadline ? date('Y-m-d\TH:i', strtotime($r->deadline)) : '' }}">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Durasi (menit)</label>
+                            <input type="number" name="durasi_pengerjaan" class="form-control"
+                                value="{{ $r->durasi_pengerjaan ?? '' }}" min="1" placeholder="30">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">KKM</label>
+                            <input type="number" name="kkm" class="form-control"
+                                value="{{ $r->kkm }}" min="0" max="100" required>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Jenis Pengerjaan</label>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="is_group_activity"
+                                    id="individual_activity_{{ $r->id }}" value="no"
+                                    {{ $r->is_group_activity === 'no' ? 'checked' : '' }}>
+                                <label class="form-check-label" for="individual_activity_{{ $r->id }}">
+                                    Individu
+                                </label>
                             </div>
-                        @else
-                            <div class="table-responsive">
-                                <table class="table table-striped table-bordered align-middle">
-                                    <thead class="table-secondary text-center">
-                                        <tr>
-                                            <th width="5%">No</th>
-                                            <th width="12%">Tipe</th>
-                                            <th width="12%">Kesulitan</th>
-                                            <th>Pertanyaan</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @foreach ($selectedQuestions as $s)
-                                            @php $sData = json_decode($s->question); @endphp
-                                            <tr>
-                                                <td class="text-center fw-bold">{{ $loop->iteration }}</td>
-                                                <td class="text-center"><span
-                                                        class="badge bg-primary">{{ $s->type }}</span></td>
-                                                <td class="text-center">
-                                                    @if (in_array($s->difficulty, ['easy', 'mudah']))
-                                                        <span class="badge bg-success">Mudah</span>
-                                                    @elseif(in_array($s->difficulty, ['medium', 'sedang']))
-                                                        <span class="badge bg-warning text-dark">Sedang</span>
-                                                    @else
-                                                        <span class="badge bg-danger">Sulit</span>
-                                                    @endif
-                                                </td>
-                                                <td>{!! nl2br(e($sData->text ?? '-')) !!}</td>
-                                            </tr>
-                                        @endforeach
-                                    </tbody>
-                                </table>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="is_group_activity"
+                                    id="group_activity_{{ $r->id }}" value="yes"
+                                    {{ $r->is_group_activity === 'yes' ? 'checked' : '' }}>
+                                <label class="form-check-label" for="group_activity_{{ $r->id }}">
+                                    Kelompok
+                                </label>
                             </div>
-                        @endif
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Topik</label>
+                            <select name="id_topic" class="form-select" required>
+                                @foreach (\App\Models\Topic::with('subject')->where('created_by', Auth::id())->get() as $topicOpt)
+                                <option value="{{ $topicOpt->id }}"
+                                    {{ $topicOpt->id == $r->topic_id ? 'selected' : '' }}>
+                                    {{ $topicOpt->title }}
+                                    ({{ $topicOpt->subject->name ?? 'Tanpa Subject' }})
+                                </option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        {{-- Tetap mematikan mode adaptif untuk modal edit --}}
+                        <input type="hidden" name="addaptive" value="no">
+
                     </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    {{-- MODAL LIHAT SOAL --}}
+    <div class="modal fade" id="lihatSoal{{ $r->id }}" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header bg-info text-white">
+                    <h5 class="modal-title">
+                        <i class="bi bi-list-check me-2"></i> Daftar Soal – {{ $r->title }}
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    @php
+                    $selectedQuestions = $questionsMap[$r->id] ?? collect();
+                    @endphp
+
+                    @if ($selectedQuestions->isEmpty())
+                    <div class="text-center text-muted py-4">
+                        <i class="bi bi-inboxes fs-1 d-block mb-2"></i>
+                        Belum ada soal untuk aktivitas ini.
+                    </div>
+                    @else
+                    <div class="table-responsive">
+                        <table class="table table-striped table-bordered align-middle">
+                            <thead class="table-secondary text-center">
+                                <tr>
+                                    <th width="5%">No</th>
+                                    <th width="12%">Tipe</th>
+                                    <th width="12%">Kesulitan</th>
+                                    <th>Pertanyaan</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($selectedQuestions as $s)
+                                @php $sData = json_decode($s->question); @endphp
+                                <tr>
+                                    <td class="text-center fw-bold">{{ $loop->iteration }}</td>
+                                    <td class="text-center"><span
+                                            class="badge bg-primary">{{ $s->type }}</span></td>
+                                    <td class="text-center">
+                                        @if (in_array($s->difficulty, ['easy', 'mudah']))
+                                        <span class="badge bg-success">Mudah</span>
+                                        @elseif(in_array($s->difficulty, ['medium', 'sedang']))
+                                        <span class="badge bg-warning text-dark">Sedang</span>
+                                        @else
+                                        <span class="badge bg-danger">Sulit</span>
+                                        @endif
+                                    </td>
+                                    <td>{!! nl2br(e($sData->text ?? '-')) !!}</td>
+                                </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                    @endif
                 </div>
             </div>
         </div>
+    </div>
     @endforeach
 
     {{-- MODAL INFO AKTIVITAS --}}
@@ -681,6 +722,114 @@
             </div>
         </div>
     </div>
+
+    <!-- Modal Buat Topik Cepat (Sekaligus Buat Mapel jika Akun Baru) -->
+    <div class="modal fade" id="modalTambahTopikAktivitas" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <form action="{{ action([\App\Http\Controllers\guruController::class, 'simpanTopik']) }}" method="POST" class="modal-content">
+                @csrf
+                <div class="modal-header">
+                    <h5 class="modal-title">Buat Topik Baru</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    @if($subjects->isNotEmpty())
+                    <div class="mb-3" id="existingSubjectWrapper">
+                        <label class="form-label">Pilih Mata Pelajaran</label>
+                        <select name="id_subject" id="selectExistingSubject" class="form-select">
+                            <option value="">-- Pilih Mata Pelajaran --</option>
+                            @foreach($subjects as $sub)
+                            <option value="{{ $sub->id }}">
+                                [{{ $sub->classes->name ?? '-' }}] {{ $sub->name }}
+                            </option>
+                            @endforeach
+                        </select>
+                        <div class="mt-1">
+                            <a href="#" class="small text-decoration-none" id="toggleNewSubjectBtn">
+                                + Mata pelajaran belum ada? Buat mata pelajaran baru
+                            </a>
+                        </div>
+                    </div>
+                    @endif
+
+                    <div id="newSubjectWrapper" class="{{ $subjects->isNotEmpty() ? 'd-none' : '' }} border rounded p-3 mb-3 bg-light">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="fw-semibold small text-primary">Mata Pelajaran Baru</span>
+                            @if($subjects->isNotEmpty())
+                            <a href="#" class="small text-secondary text-decoration-none" id="cancelNewSubjectBtn">Pilih yang sudah ada</a>
+                            @endif
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small">Kelas Tujuan <span class="text-danger">*</span></label>
+                            <select name="id_class" id="selectClassForNewSubject" class="form-select form-select-sm" {{ $subjects->isEmpty() ? 'required' : '' }}>
+                                <option value="">-- Pilih Kelas --</option>
+                                @foreach($teacherClasses as $cls)
+                                <option value="{{ $cls->id }}">{{ $cls->name }} ({{ $cls->level }} - Kelas {{ $cls->grade }})</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="form-label small">Nama Mata Pelajaran <span class="text-danger">*</span></label>
+                            <input type="text" name="new_subject_name" id="inputNewSubjectName" class="form-control form-control-sm" placeholder="Contoh: Informatika" {{ $subjects->isEmpty() ? 'required' : '' }}>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Judul Topik <span class="text-danger">*</span></label>
+                        <input type="text" name="title" class="form-control" placeholder="Contoh: Algoritma dan Pemrograman" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Deskripsi (Opsional)</label>
+                        <textarea name="description" class="form-control" rows="2" placeholder="Deskripsi singkat topik..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary">Simpan Topik</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const toggleBtn = document.getElementById('toggleNewSubjectBtn');
+            const cancelBtn = document.getElementById('cancelNewSubjectBtn');
+            const existingWrap = document.getElementById('existingSubjectWrapper');
+            const newWrap = document.getElementById('newSubjectWrapper');
+            const selectExisting = document.getElementById('selectExistingSubject');
+            const selectClass = document.getElementById('selectClassForNewSubject');
+            const inputNewSub = document.getElementById('inputNewSubjectName');
+
+            if (toggleBtn) {
+                toggleBtn.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    existingWrap.classList.add('d-none');
+                    newWrap.classList.remove('d-none');
+                    if (selectExisting) selectExisting.value = '';
+                    if (selectClass) selectClass.required = true;
+                    if (inputNewSub) inputNewSub.required = true;
+                });
+            }
+
+            if (cancelBtn) {
+                cancelBtn.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    newWrap.classList.add('d-none');
+                    existingWrap.classList.remove('d-none');
+                    if (selectClass) {
+                        selectClass.value = '';
+                        selectClass.required = false;
+                    }
+                    if (inputNewSub) {
+                        inputNewSub.value = '';
+                        inputNewSub.required = false;
+                    }
+                });
+            }
+        });
+    </script>
     {{-- ================= END GLOBAL MODALS ================= --}}
 
 </div>
@@ -762,201 +911,201 @@
 <script src="https://cdn.datatables.net/responsive/2.5.0/js/responsive.bootstrap5.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
-    <script>
-        document.addEventListener('DOMContentLoaded', function() {
-            document.querySelectorAll('.btn-delete').forEach(btn => {
-                btn.addEventListener('click', function(e) {
-                    e.preventDefault();
-                    let form = this.closest('form');
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        document.querySelectorAll('.btn-delete').forEach(btn => {
+            btn.addEventListener('click', function(e) {
+                e.preventDefault();
+                let form = this.closest('form');
 
-                    Swal.fire({
-                        title: 'Yakin hapus aktivitas ini?',
-                        text: "Data yang dihapus tidak bisa dikembalikan!",
-                        icon: 'warning',
-                        showCancelButton: true,
-                        confirmButtonColor: '#d33',
-                        cancelButtonColor: '#6c757d',
-                        confirmButtonText: 'Ya, hapus!',
-                        cancelButtonText: 'Batal'
-                    }).then((result) => {
-                        if (result.isConfirmed) form.submit();
-                    });
+                Swal.fire({
+                    title: 'Yakin hapus aktivitas ini?',
+                    text: "Data yang dihapus tidak bisa dikembalikan!",
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#d33',
+                    cancelButtonColor: '#6c757d',
+                    confirmButtonText: 'Ya, hapus!',
+                    cancelButtonText: 'Batal'
+                }).then((result) => {
+                    if (result.isConfirmed) form.submit();
                 });
             });
         });
-    </script>
+    });
+</script>
 
-    <script>
-        document.addEventListener('DOMContentLoaded', function() {
-            var table = $('#activitiesTable').DataTable({
-                dom: 'rt<"d-flex justify-content-between align-items-center flex-wrap mt-3"ip>',
-                responsive: true,
-                autoWidth: false,
-                lengthChange: true,
-                pageLength: 10,
-                order: [],
-                columnDefs: [{
-                        orderable: false,
-                        targets: [0, 9] // 0 is No, 9 is Action
-                    },
-                    {
-                        searchable: false,
-                        targets: 0
-                    },
-                    {
-                        responsivePriority: 1,
-                        targets: 1 // Judul
-                    },
-                    {
-                        responsivePriority: 2,
-                        targets: 9 // Aksi
-                    },
-                    {
-                        responsivePriority: 3,
-                        targets: 8 // Mode
-                    },
-                    {
-                        responsivePriority: 10000,
-                        targets: [4, 5] // Mapel, Kelas — disembunyikan duluan kalau sempit
-                    }
-                ],
-                language: {
-                    paginate: {
-                        previous: "Sebelumnya",
-                        next: "Selanjutnya"
-                    }
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        var table = $('#activitiesTable').DataTable({
+            dom: 'rt<"d-flex justify-content-between align-items-center flex-wrap mt-3"ip>',
+            responsive: true,
+            autoWidth: false,
+            lengthChange: true,
+            pageLength: 10,
+            order: [],
+            columnDefs: [{
+                    orderable: false,
+                    targets: [0, 9] // 0 is No, 9 is Action
                 },
-                drawCallback: function() {
-                    var tlist = [].slice.call(document.querySelectorAll('[title]'));
-                    tlist.map(function(el) {
-                        return new bootstrap.Tooltip(el);
-                    });
+                {
+                    searchable: false,
+                    targets: 0
+                },
+                {
+                    responsivePriority: 1,
+                    targets: 1 // Judul
+                },
+                {
+                    responsivePriority: 2,
+                    targets: 9 // Aksi
+                },
+                {
+                    responsivePriority: 3,
+                    targets: 8 // Mode
+                },
+                {
+                    responsivePriority: 10000,
+                    targets: [4, 5] // Mapel, Kelas — disembunyikan duluan kalau sempit
                 }
-            });
-
-            // sambungkan kontrol kustom (Tampilkan entri & Cari) ke DataTables
-            $('#dtPageLength').on('change', function() {
-                table.page.len(parseInt(this.value, 10)).draw();
-            });
-
-            var searchTimer;
-            $('#dtSearchInput').on('keyup search input', function() {
-                clearTimeout(searchTimer);
-                var val = this.value;
-                searchTimer = setTimeout(function() {
-                    table.search(val).draw();
-                }, 200);
-            });
-
-            table.on('order.dt search.dt draw.dt', function() {
-                table.column(0, {
-                    search: 'applied',
-                    order: 'applied'
-                }).nodes().each(function(cell, i) {
-                    cell.innerHTML = i + 1;
+            ],
+            language: {
+                paginate: {
+                    previous: "Sebelumnya",
+                    next: "Selanjutnya"
+                }
+            },
+            drawCallback: function() {
+                var tlist = [].slice.call(document.querySelectorAll('[title]'));
+                tlist.map(function(el) {
+                    return new bootstrap.Tooltip(el);
                 });
-            }).draw();
+            }
         });
 
-        document.addEventListener('DOMContentLoaded', function() {
-            var tooltipTriggerList = [].slice.call(document.querySelectorAll('[title]'));
-            tooltipTriggerList.map(function(el) {
-                return new bootstrap.Tooltip(el);
+        // sambungkan kontrol kustom (Tampilkan entri & Cari) ke DataTables
+        $('#dtPageLength').on('change', function() {
+            table.page.len(parseInt(this.value, 10)).draw();
+        });
+
+        var searchTimer;
+        $('#dtSearchInput').on('keyup search input', function() {
+            clearTimeout(searchTimer);
+            var val = this.value;
+            searchTimer = setTimeout(function() {
+                table.search(val).draw();
+            }, 200);
+        });
+
+        table.on('order.dt search.dt draw.dt', function() {
+            table.column(0, {
+                search: 'applied',
+                order: 'applied'
+            }).nodes().each(function(cell, i) {
+                cell.innerHTML = i + 1;
             });
-        });
-    </script>
+        }).draw();
+    });
 
-    <script>
-        document.addEventListener('DOMContentLoaded', function() {
-            document.querySelectorAll('.btn-create-package').forEach(btn => {
-                btn.addEventListener('click', function() {
-                    let url = this.dataset.url;
+    document.addEventListener('DOMContentLoaded', function() {
+        var tooltipTriggerList = [].slice.call(document.querySelectorAll('[title]'));
+        tooltipTriggerList.map(function(el) {
+            return new bootstrap.Tooltip(el);
+        });
+    });
+</script>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        document.querySelectorAll('.btn-create-package').forEach(btn => {
+            btn.addEventListener('click', function() {
+                let url = this.dataset.url;
+
+                Swal.fire({
+                    title: 'Buat paket soal?',
+                    text: 'Paket akan berisi semua soal dalam topik.',
+                    icon: 'question',
+                    showCancelButton: true,
+                    confirmButtonText: 'Ya, buat',
+                    cancelButtonText: 'Batal'
+                }).then((result) => {
+                    if (!result.isConfirmed) return;
 
                     Swal.fire({
-                        title: 'Buat paket soal?',
-                        text: 'Paket akan berisi semua soal dalam topik.',
-                        icon: 'question',
-                        showCancelButton: true,
-                        confirmButtonText: 'Ya, buat',
-                        cancelButtonText: 'Batal'
-                    }).then((result) => {
-                        if (!result.isConfirmed) return;
-
-                        Swal.fire({
-                            title: 'Memproses...',
-                            text: 'Sedang membuat paket soal',
-                            allowOutsideClick: false,
-                            didOpen: () => Swal.showLoading()
-                        });
-
-                        fetch(url, {
-                                method: 'POST',
-                                headers: {
-                                    'X-CSRF-TOKEN': document.querySelector(
-                                        'meta[name="csrf-token"]').content,
-                                    'Accept': 'application/json'
-                                }
-                            })
-                            .then(res => res.json())
-                            .then(res => {
-                                if (!res.success) {
-                                    throw new Error(res.message ??
-                                        'Gagal membuat paket');
-                                }
-                                Swal.fire({
-                                    icon: 'success',
-                                    title: 'Berhasil',
-                                    text: 'Paket soal berhasil dibuat',
-                                });
-                            })
-                            .catch(err => {
-                                Swal.fire('Error', err.message, 'error');
-                            });
+                        title: 'Memproses...',
+                        text: 'Sedang membuat paket soal',
+                        allowOutsideClick: false,
+                        didOpen: () => Swal.showLoading()
                     });
+
+                    fetch(url, {
+                            method: 'POST',
+                            headers: {
+                                'X-CSRF-TOKEN': document.querySelector(
+                                    'meta[name="csrf-token"]').content,
+                                'Accept': 'application/json'
+                            }
+                        })
+                        .then(res => res.json())
+                        .then(res => {
+                            if (!res.success) {
+                                throw new Error(res.message ??
+                                    'Gagal membuat paket');
+                            }
+                            Swal.fire({
+                                icon: 'success',
+                                title: 'Berhasil',
+                                text: 'Paket soal berhasil dibuat',
+                            });
+                        })
+                        .catch(err => {
+                            Swal.fire('Error', err.message, 'error');
+                        });
                 });
             });
         });
-    </script>
+    });
+</script>
 
-    <script>
-        document.addEventListener('DOMContentLoaded', function() {
-            const mode1 = document.getElementById('evaluation_mode_1');
-            const mode2 = document.getElementById('evaluation_mode_2');
-            const mode2Config = document.getElementById('mode2Config');
-            const evalSection = document.getElementById('evaluationModeSection');
-            const individualRadio = document.getElementById('individual_activity_add');
-            const groupRadio = document.getElementById('group_activity_add');
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const mode1 = document.getElementById('evaluation_mode_1');
+        const mode2 = document.getElementById('evaluation_mode_2');
+        const mode2Config = document.getElementById('mode2Config');
+        const evalSection = document.getElementById('evaluationModeSection');
+        const individualRadio = document.getElementById('individual_activity_add');
+        const groupRadio = document.getElementById('group_activity_add');
 
-            function updateEvaluationMode() {
-                if (mode2.checked) {
-                    mode2Config.classList.remove('d-none');
-                } else {
-                    mode2Config.classList.add('d-none');
-                }
+        function updateEvaluationMode() {
+            if (mode2.checked) {
+                mode2Config.classList.remove('d-none');
+            } else {
+                mode2Config.classList.add('d-none');
             }
+        }
 
-            function updateJenisPengerjaan() {
-                if (groupRadio.checked) {
-                    evalSection.classList.remove('d-none');
-                    mode1.disabled = false;
-                    mode2.disabled = false;
-                } else {
-                    evalSection.classList.add('d-none');
-                    // pastikan mode1 tetap terkirim sebagai default saat individu
-                    mode1.checked = true;
-                    mode1.disabled = false;
-                    mode2.disabled = false;
-                    mode2Config.classList.add('d-none');
-                }
+        function updateJenisPengerjaan() {
+            if (groupRadio.checked) {
+                evalSection.classList.remove('d-none');
+                mode1.disabled = false;
+                mode2.disabled = false;
+            } else {
+                evalSection.classList.add('d-none');
+                // pastikan mode1 tetap terkirim sebagai default saat individu
+                mode1.checked = true;
+                mode1.disabled = false;
+                mode2.disabled = false;
+                mode2Config.classList.add('d-none');
             }
+        }
 
-            mode1.addEventListener('change', updateEvaluationMode);
-            mode2.addEventListener('change', updateEvaluationMode);
-            individualRadio.addEventListener('change', updateJenisPengerjaan);
-            groupRadio.addEventListener('change', updateJenisPengerjaan);
+        mode1.addEventListener('change', updateEvaluationMode);
+        mode2.addEventListener('change', updateEvaluationMode);
+        individualRadio.addEventListener('change', updateJenisPengerjaan);
+        groupRadio.addEventListener('change', updateJenisPengerjaan);
 
-            updateEvaluationMode();
-            updateJenisPengerjaan();
-        });
-    </script>
+        updateEvaluationMode();
+        updateJenisPengerjaan();
+    });
+</script>
 @endpush

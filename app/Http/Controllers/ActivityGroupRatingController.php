@@ -22,19 +22,13 @@ class ActivityGroupRatingController extends Controller
     public function index($id)
     {
         $user = Auth::user();
-
-        // Ambil aktivitas
         $activity = Activity::findOrFail($id);
 
-        // Pastikan aktivitas merupakan aktivitas kelompok
         if ($activity->is_group_activity !== 'yes') {
-            abort(403, 'Aktivitas ini bukan aktivitas kelompok.');
+            return redirect()->route('siswa.aktivitas')->with('swal_error', 'Aktivitas ini bukan aktivitas kelompok.');
         }
 
-        // Cari kelompok tempat siswa berada
-        $group = ActivityGroup::with([
-            'members.user',
-        ])
+        $group = ActivityGroup::with(['members.user'])
             ->where('id_activity', $activity->id)
             ->whereHas('members', function ($query) use ($user) {
                 $query->where('id_user', $user->id);
@@ -42,29 +36,35 @@ class ActivityGroupRatingController extends Controller
             ->first();
 
         if (!$group) {
-            abort(403, 'Anda belum terdaftar dalam kelompok aktivitas ini.');
+            return redirect()->route('siswa.aktivitas')->with('swal_error', 'Anda belum terdaftar dalam kelompok aktivitas ini.');
         }
 
-        // Ambil penilaian yang sudah diberikan oleh siswa yang sedang login
+        $membersToRate = $group->members
+            ->filter(fn($member) => $member->id_user != $user->id)
+            ->values();
+
+        // Jika siswa sendirian di kelompok (1 anggota), otomatis hitung SCI 1.00 dan selesaikan
+        if ($membersToRate->isEmpty()) {
+            app(\App\Http\Controllers\Guru\EvaluasiController::class)->kalkulasiSCIKelompok($activity->id, $group->id);
+
+            return redirect()->route('siswa.aktivitas')->with([
+                'success'      => 'Aktivitas kelompok selesai! (Kelompok berisi 1 anggota sehingga penilaian rekan dilewati otomatis).',
+                'swal_success' => 'Aktivitas kelompok selesai! (Kelompok berisi 1 anggota sehingga penilaian rekan dilewati otomatis).',
+            ]);
+        }
+
         $ratings = ActivityGroupRating::where('id_activity', $activity->id)
             ->where('id_group', $group->id)
             ->where('id_evaluator', $user->id)
             ->get()
             ->keyBy('id_evaluated');
 
-        // Hanya tampilkan anggota lain.
-        $membersToRate = $group->members
-            ->filter(function ($member) use ($user) {
-                return $member->id_user != $user->id;
-            })
-            ->values();
-
         return view('siswa.activity-group-rating', [
-            'activity' => $activity,
-            'group' => $group,
+            'activity'      => $activity,
+            'group'         => $group,
             'membersToRate' => $membersToRate,
-            'ratings' => $ratings,
-            'currentUser' => $user,
+            'ratings'       => $ratings,
+            'currentUser'   => $user,
         ]);
     }
 
@@ -97,6 +97,21 @@ class ActivityGroupRatingController extends Controller
 
         if (!$group) {
             abort(403, 'Anda belum terdaftar dalam kelompok aktivitas ini.');
+        }
+
+        // Cek apakah ada anggota lain selain siswa yang sedang login
+        $otherMembersCount = $group->members()
+            ->where('id_user', '!=', $user->id)
+            ->count();
+
+        if ($otherMembersCount === 0) {
+            // Jika siswa sendirian di kelompok, langsung hitung SCI (default 1.00) & selesaikan aktivitas
+            app(\App\Http\Controllers\Guru\EvaluasiController::class)->kalkulasiSCIKelompok($activity->id, $group->id);
+
+            return redirect()->route('siswa.aktivitas')->with(
+                'success',
+                'Aktivitas kelompok berhasil diselesaikan!'
+            );
         }
 
         // 1. Validasi input array 'ratings' (0-100 poin per input)

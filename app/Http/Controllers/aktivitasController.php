@@ -92,38 +92,58 @@ class aktivitasController extends Controller
             ->distinct() // Cegah duplikasi karena join
             ->get();
 
-        // 🔹 List paling atas: semua yang Belum Dikerjakan, urut deadline terdekat
+        $now = Carbon::now();
+
+        // 1️⃣ Tandai setiap aktivitas apakah deadlinenya sudah lewat atau masih aktif
+        $rawActivities = $rawActivities->map(function ($item) use ($now) {
+            $item->is_expired = $item->deadline
+                ? Carbon::parse($item->deadline)->lt($now)
+                : false;
+            return $item;
+        });
+
+        // 2️⃣ Bagian paling atas: HANYA yang Belum Dikerjakan & masih bisa dikerjakan (belum lewat deadline)
         $belumDikerjakan = $rawActivities
-            ->where('result_status', 'Belum Dikerjakan')
+            ->filter(function ($item) {
+                return $item->result_status === 'Belum Dikerjakan' && !$item->is_expired;
+            })
             ->sortBy(function ($item) {
-                return $item->deadline ?? $item->created_at;
+                // Yang punya deadline terdekat muncul paling depan, yang tanpa deadline ditaruh setelahnya
+                return $item->deadline
+                    ? Carbon::parse($item->deadline)->timestamp
+                    : PHP_INT_MAX;
             })
             ->values();
 
-        // 🔹 Activities per kelas
+        // (Opsional) Siapkan variabel khusus untuk filter tab di Blade
+        $deadlineLewat = $rawActivities
+            ->filter(function ($item) {
+                return $item->result_status === 'Belum Dikerjakan' && $item->is_expired;
+            })
+            ->sortByDesc('deadline')
+            ->values();
+
+        // 3️⃣ Urutan aktivitas di dalam masing-masing kelas:
+        //    0 = Siap Dikerjakan (Aktif) -> 1 = Remedial -> 2 = Selesai/Pass -> 3 = Deadline Lewat
         $activitiesByClass = $rawActivities
             ->groupBy('id_class')
             ->map(function ($group) {
-                // urutkan di dalam kelas:
-                // 1) Belum Dikerjakan
-                // 2) Remedial
-                // 3) Pass
-                // 4) lainnya
                 $sortedList = $group->sortBy(function ($item) {
                     $status = $item->result_status;
 
-                    if ($status === 'Belum Dikerjakan') {
+                    if ($status === 'Belum Dikerjakan' && !$item->is_expired) {
                         $order = 0;
                     } elseif ($status === 'Remedial') {
                         $order = 1;
-                    } elseif ($status === 'Pass') {
+                    } elseif (in_array($status, ['Pass', 'Selesai'])) {
                         $order = 2;
-                    } else {
+                    } elseif ($status === 'Belum Dikerjakan' && $item->is_expired) {
                         $order = 3;
+                    } else {
+                        $order = 4;
                     }
 
                     $tanggal = $item->deadline ?? $item->created_at;
-
                     return $order . '|' . $tanggal;
                 })->values();
 
@@ -134,7 +154,6 @@ class aktivitasController extends Controller
                     'list' => $sortedList,
                 ];
             })
-            // urutkan kelas: level lalu nama
             ->sortBy(function ($kelas) {
                 return $kelas->level_kelas . '|' . $kelas->nama_kelas;
             })
@@ -160,8 +179,15 @@ class aktivitasController extends Controller
 
     public function show($id)
     {
+        $user = Auth::user();
         $activity = Activity::findOrFail($id);
 
+        // 1. Jika ini aktivitas kelompok, arahkan ke alur kelompok
+        if ($activity->is_group_activity === 'yes') {
+            return redirect()->route('activity.group', $activity->id);
+        }
+
+        // 2. Cek apakah siswa terdaftar di kelas pemilik aktivitas
         $info = DB::table('topics')
             ->join('subject', 'topics.id_subject', '=', 'subject.id')
             ->join('classes', 'subject.id_class', '=', 'classes.id')
@@ -169,39 +195,111 @@ class aktivitasController extends Controller
             ->select(
                 'topics.title as topik',
                 'subject.name as mapel',
+                'classes.id as id_class',
                 'classes.name as kelas'
             )
             ->first();
 
-        // 🔹 KODE DARI TEMAN ANDA (Logika jumlah soal Mode 2)
-        $jumlahSoalTampil = $activity->evaluation_mode === 'mode2'
-            ? ($activity->jumlah_soal ?? 10)
-            : $activity->questions()->where('type', '!=', 'Essay')->count();
+        if (!$info) {
+            return $this->redirectWithAlert('Data kelas atau topik untuk aktivitas ini tidak ditemukan.');
+        }
+
+        $isInClass = DB::table('student_classes')
+            ->where('id_class', $info->id_class)
+            ->where('id_student', $user->id)
+            ->exists();
+
+        if (!$isInClass) {
+            return $this->redirectWithAlert('Anda belum terdaftar pada kelas untuk aktivitas ini. Silakan gabung kelas menggunakan token terlebih dahulu.');
+        }
+
+        // 3. Cek apakah sudah pernah menyelesaikan kuis individu ini
+        $existingResult = ActivityResult::where('id_activity', $activity->id)
+            ->where('id_user', $user->id)
+            ->whereIn('result_status', ['Pass', 'Remedial'])
+            ->first();
+
+        if ($existingResult) {
+            return $this->redirectWithAlert(
+                "Anda sudah menyelesaikan aktivitas ini dengan status {$existingResult->result_status} (Nilai: {$existingResult->nilai_akhir}).",
+                'warning'
+            );
+        }
+
+        // 4. Cek batas waktu (deadline)
+        if ($activity->deadline && Carbon::now()->gt(Carbon::parse($activity->deadline))) {
+            return $this->redirectWithAlert('Batas waktu (deadline) pengerjaan aktivitas ini sudah berakhir.');
+        }
+
+        // 5. Cek ketersediaan soal sebelum siswa masuk ke layar ujian
+        if ($activity->evaluation_mode === 'mode2') {
+            $types = is_array($activity->mode2_question_types) && !empty($activity->mode2_question_types)
+                ? $activity->mode2_question_types
+                : ['MultipleChoice', 'ShortAnswer'];
+
+            $availableCount = Question::where('id_topic', $activity->id_topic)
+                ->whereIn('type', $types)
+                ->count();
+
+            $needed = (int) ($activity->jumlah_soal ?? 10);
+
+            if ($availableCount === 0) {
+                return $this->redirectWithAlert('Guru belum menambahkan soal pada topik ini. Silakan hubungi guru Anda.', 'warning');
+            }
+
+            if ($availableCount < $needed) {
+                return $this->redirectWithAlert(
+                    "Soal pada bank soal belum mencukupi untuk memulai kuis (tersedia {$availableCount} dari {$needed} soal yang dibutuhkan).",
+                    'warning'
+                );
+            }
+
+            $jumlahSoalTampil = $needed;
+        } else {
+            $jumlahSoalTampil = $activity->questions()->where('type', '!=', 'Essay')->count();
+
+            if ($jumlahSoalTampil === 0) {
+                return $this->redirectWithAlert('Guru belum mengatur daftar soal untuk aktivitas ini. Silakan hubungi guru Anda.', 'warning');
+            }
+        }
 
         return view('siswa.menjawabSoal', [
-            'judul' => $activity->title,
-            'kelas' => $info->kelas,
-            'mapel' => $info->mapel,
-            'topik' => $info->topik,
+            'judul'       => $activity->title,
+            'kelas'       => $info->kelas,
+            'mapel'       => $info->mapel,
+            'topik'       => $info->topik,
             'id_activity' => $activity->id,
-            // 'addaptive' => $activity->addaptive, 
-            'addaptive' => 'no', // 🔹 KODE DARI ANDA: Paksa menjadi 'no' sementara
-            'durasi' => $activity->durasi_pengerjaan,
-            'jumlah_soal' => $jumlahSoalTampil, // 🔹 Menggunakan variabel dari teman Anda
+            'addaptive'   => 'no',
+            'durasi'      => $activity->durasi_pengerjaan,
+            'jumlah_soal' => $jumlahSoalTampil,
         ]);
     }
     public function group($id)
     {
         $user = Auth::user();
-
         $activity = Activity::findOrFail($id);
 
-        // Pastikan aktivitas memang aktivitas kelompok
+        // 1. Jika ternyata aktivitas individu, arahkan ke halaman kuis individu
         if ($activity->is_group_activity !== 'yes') {
-            abort(403, 'Aktivitas ini bukan aktivitas kelompok.');
+            return redirect()->action([self::class, 'show'], ['id' => $activity->id]);
         }
 
-        // Cari kelompok siswa pada aktivitas ini
+        // 2. Cek keanggotaan kelas
+        $topic = $activity->topic()->with('subject')->first();
+        $classId = optional(optional($topic)->subject)->id_class;
+
+        if ($classId) {
+            $isInClass = DB::table('student_classes')
+                ->where('id_class', $classId)
+                ->where('id_student', $user->id)
+                ->exists();
+
+            if (!$isInClass) {
+                return $this->redirectWithAlert('Anda belum tergabung di kelas untuk aktivitas ini.');
+            }
+        }
+
+        // 3. Cek keanggotaan kelompok (ganti abort 403 menjadi pesan ramah)
         $group = ActivityGroup::with('members.user')
             ->where('id_activity', $activity->id)
             ->whereHas('members', function ($query) use ($user) {
@@ -209,14 +307,69 @@ class aktivitasController extends Controller
             })
             ->first();
 
-        // Jika siswa belum masuk kelompok
         if (!$group) {
-            abort(403, 'Kamu belum terdaftar dalam kelompok aktivitas ini.');
+            return $this->redirectWithAlert(
+                "Anda sudah terdaftar di kelas, tetapi guru belum memasukkan akun Anda ({$user->email}) ke dalam kelompok.",
+                'warning'
+            );
+        }
+
+        // 4. Cek status pengerjaan siswa pada kelompok ini
+        $hasRatedPeers = DB::table('activity_group_ratings')
+            ->where('id_activity', $activity->id)
+            ->where('id_group', $group->id)
+            ->where('id_evaluator', $user->id)
+            ->exists();
+
+        if ($hasRatedPeers) {
+            return $this->redirectWithAlert('Anda sudah menyelesaikan pengerjaan dan penilaian rekan untuk aktivitas kelompok ini.', 'warning');
+        }
+
+        // Jika Mode 2 sudah submit kuis tapi belum menilai teman -> langsung antar ke halaman penilaian teman
+        if ($activity->evaluation_mode === 'mode2') {
+            $submittedPackage = ActivityStudentPackage::where('id_activity', $activity->id)
+                ->where('id_user', $user->id)
+                ->where('status', 'submitted')
+                ->exists();
+
+            if ($submittedPackage) {
+                return redirect()->route('activity.group.rating', $activity->id)
+                    ->with('swal_warning', 'Jawaban kuis Anda sudah tersimpan. Silakan selesaikan penilaian kontribusi rekan kelompok.');
+            }
+        }
+
+        // 5. Cek deadline
+        if ($activity->deadline && Carbon::now()->gt(Carbon::parse($activity->deadline))) {
+            return $this->redirectWithAlert('Batas waktu (deadline) pengerjaan aktivitas kelompok ini sudah berakhir.');
+        }
+
+        // 6. Cek ketersediaan soal sebelum masuk lobi kelompok
+        if ($activity->evaluation_mode === 'mode2') {
+            $types = is_array($activity->mode2_question_types) && !empty($activity->mode2_question_types)
+                ? $activity->mode2_question_types
+                : ['MultipleChoice', 'ShortAnswer'];
+
+            $availableCount = Question::where('id_topic', $activity->id_topic)
+                ->whereIn('type', $types)
+                ->count();
+            $needed = (int) ($activity->jumlah_soal ?? 10);
+
+            if ($availableCount < $needed) {
+                return $this->redirectWithAlert(
+                    "Soal belum siap: guru baru menyediakan {$availableCount} dari {$needed} soal yang dibutuhkan pada topik ini.",
+                    'warning'
+                );
+            }
+        } else {
+            $essayCount = $activity->questions()->count();
+            if ($essayCount === 0) {
+                return $this->redirectWithAlert('Guru belum mengatur soal uraian (Essay) untuk tugas kelompok ini.', 'warning');
+            }
         }
 
         return view('siswa.activity-group', [
             'activity' => $activity,
-            'group' => $group,
+            'group'    => $group,
         ]);
     }
 
@@ -312,32 +465,46 @@ class aktivitasController extends Controller
     }
     public function startMode2($id)
     {
-        $userId = Auth::id();
+        $user = Auth::user();
+        $userId = $user->id;
 
         $activity = Activity::findOrFail($id);
 
-        // Pastikan aktivitas memang Mode 2
+        // 1. Pastikan aktivitas memang Mode 2
         if ($activity->evaluation_mode !== 'mode2') {
-            abort(403, 'Aktivitas ini bukan Mode 2.');
+            return response()->json([
+                'message' => 'Aktivitas ini tidak menggunakan mode evaluasi soal acak (Mode 2).'
+            ], 403);
         }
 
-        // Pastikan jumlah soal valid
+        // 2. Pastikan jumlah soal valid
         $jumlahSoal = (int) ($activity->jumlah_soal ?? 10);
 
         if ($jumlahSoal <= 0) {
             return response()->json([
-                'message' => 'Jumlah soal Mode 2 tidak valid.'
+                'message' => 'Pengaturan jumlah soal pada aktivitas ini belum diatur oleh guru.'
             ], 422);
         }
 
-        /*
-    |--------------------------------------------------------------------------
-    | Jika aktivitas kelompok, pastikan siswa sudah masuk kelompok
-    |--------------------------------------------------------------------------
-    */
+        // 3. Cek keanggotaan kelas siswa
+        $topic = $activity->topic()->with('subject')->first();
+        $classId = optional(optional($topic)->subject)->id_class;
 
+        if ($classId) {
+            $isInClass = DB::table('student_classes')
+                ->where('id_class', $classId)
+                ->where('id_student', $userId)
+                ->exists();
+
+            if (!$isInClass) {
+                return response()->json([
+                    'message' => 'Anda belum terdaftar pada kelas untuk aktivitas ini. Silakan gabung kelas menggunakan token terlebih dahulu.'
+                ], 403);
+            }
+        }
+
+        // 4. Jika aktivitas kelompok, pastikan siswa sudah terdaftar dalam kelompok
         if ($activity->is_group_activity === 'yes') {
-
             $group = ActivityGroup::where('id_activity', $activity->id)
                 ->whereHas('members', function ($query) use ($userId) {
                     $query->where('id_user', $userId);
@@ -346,90 +513,46 @@ class aktivitasController extends Controller
 
             if (!$group) {
                 return response()->json([
-                    'message' => 'Kamu belum terdaftar dalam kelompok aktivitas ini.'
+                    'message' => 'Anda belum terdaftar dalam kelompok pada aktivitas ini. Silakan hubungi guru Anda untuk pembagian kelompok.'
                 ], 403);
             }
         }
 
-        /*
-    |--------------------------------------------------------------------------
-    | Cek apakah package sudah pernah dibuat
-    |--------------------------------------------------------------------------
-    */
-
+        // 5. Cek apakah package sudah pernah dibuat
         $package = ActivityStudentPackage::where('id_activity', $activity->id)
             ->where('id_user', $userId)
             ->first();
 
-        /*
-    |--------------------------------------------------------------------------
-    | Kalau belum ada → buat package
-    |--------------------------------------------------------------------------
-    */
-
+        // 6. Jika belum ada -> buat package baru
         if (!$package) {
-
             $types = $activity->mode2_question_types ?? [];
-
-            if (!is_array($types)) {
-                $types = [];
+            if (!is_array($types) || empty($types)) {
+                $types = ['MultipleChoice', 'ShortAnswer'];
             }
-
-            if (!is_array($types)) {
-                $types = [];
-            }
-
-            /*
-        |--------------------------------------------------------------------------
-        | Ambil bank soal
-        |--------------------------------------------------------------------------
-        */
 
             $query = Question::query()
-                ->where('id_topic', $activity->id_topic);
-
-            // Filter jenis soal
-            if (!empty($types)) {
-                $query->whereIn('type', $types);
-            }
-
-            /*
-|--------------------------------------------------------------------------
-| Ambil bank soal
-|--------------------------------------------------------------------------
-*/
+                ->where('id_topic', $activity->id_topic)
+                ->whereIn('type', $types);
 
             $availableQuestionIds = $query->pluck('id')->toArray();
+            $availableCount = count($availableQuestionIds);
 
-            /*
-|--------------------------------------------------------------------------
-| Pastikan soal cukup
-|--------------------------------------------------------------------------
-*/
-
-            if (count($availableQuestionIds) < $jumlahSoal) {
+            // Bedakan pesan jika soal masih 0 (belum diatur guru) vs jumlahnya kurang
+            if ($availableCount === 0) {
                 return response()->json([
-                    'message' =>
-                    'Jumlah soal pada bank soal tidak mencukupi. ' .
-                        'Dibutuhkan ' . $jumlahSoal .
-                        ' soal, tetapi hanya tersedia ' .
-                        count($availableQuestionIds) . ' soal.'
+                    'message' => 'Soal untuk aktivitas ini belum diatur oleh guru. Silakan hubungi guru Anda.'
                 ], 422);
             }
 
-            /*
-|--------------------------------------------------------------------------
-| Pilih soal untuk package
-|--------------------------------------------------------------------------
-*/
+            if ($availableCount < $jumlahSoal) {
+                return response()->json([
+                    'message' => "Soal pada bank soal belum mencukupi (baru tersedia {$availableCount} dari {$jumlahSoal} soal yang diatur guru). Silakan hubungi guru Anda."
+                ], 422);
+            }
 
+            // Pilih soal untuk package
             if ((int) $activity->mode2_random_questions === 1) {
-
-                // Ambil semua package siswa lain pada aktivitas ini
-                $existingPackageIds = ActivityStudentPackage::where(
-                    'id_activity',
-                    $activity->id
-                )
+                $existingPackageIds = ActivityStudentPackage::where('id_activity', $activity->id)
                     ->where('id_user', '!=', $userId)
                     ->pluck('id')
                     ->toArray();
@@ -437,16 +560,11 @@ class aktivitasController extends Controller
                 $existingQuestionSets = [];
 
                 if (!empty($existingPackageIds)) {
-
-                    $existingQuestions = ActivityStudentQuestion::whereIn(
-                        'id_package',
-                        $existingPackageIds
-                    )
+                    $existingQuestions = ActivityStudentQuestion::whereIn('id_package', $existingPackageIds)
                         ->get()
                         ->groupBy('id_package');
 
                     foreach ($existingQuestions as $packageQuestions) {
-
                         $existingQuestionSets[] = $packageQuestions
                             ->pluck('id_question')
                             ->sort()
@@ -457,9 +575,7 @@ class aktivitasController extends Controller
 
                 $questions = collect();
 
-                // Coba beberapa kali mencari kombinasi yang berbeda
                 for ($attempt = 0; $attempt < 30; $attempt++) {
-
                     $candidateIds = collect($availableQuestionIds)
                         ->shuffle()
                         ->take($jumlahSoal)
@@ -470,7 +586,6 @@ class aktivitasController extends Controller
                     $isDuplicate = false;
 
                     foreach ($existingQuestionSets as $existingSet) {
-
                         if ($candidateIds === $existingSet) {
                             $isDuplicate = true;
                             break;
@@ -478,19 +593,12 @@ class aktivitasController extends Controller
                     }
 
                     if (!$isDuplicate) {
-
-                        $questions = Question::whereIn(
-                            'id',
-                            $candidateIds
-                        )->get();
-
+                        $questions = Question::whereIn('id', $candidateIds)->get();
                         break;
                     }
                 }
 
-                // Fallback jika tidak menemukan kombinasi baru
                 if ($questions->isEmpty()) {
-
                     $questions = Question::whereIn(
                         'id',
                         collect($availableQuestionIds)
@@ -500,50 +608,25 @@ class aktivitasController extends Controller
                     )->get();
                 }
             } else {
-
                 $questions = $query
                     ->orderBy('id')
                     ->take($jumlahSoal)
                     ->get();
             }
 
-            /*
-|--------------------------------------------------------------------------
-| Random urutan soal
-|--------------------------------------------------------------------------
-*/
-
             if ((int) $activity->mode2_random_order === 1) {
                 $questions = $questions->shuffle()->values();
             }
 
-            /*
-        |--------------------------------------------------------------------------
-        | Pastikan soal cukup
-        |--------------------------------------------------------------------------
-        */
-
             if ($questions->count() < $jumlahSoal) {
                 return response()->json([
-                    'message' =>
-                    'Jumlah soal pada bank soal tidak mencukupi. ' .
-                        'Dibutuhkan ' . $jumlahSoal .
-                        ' soal, tetapi hanya tersedia ' .
-                        $questions->count() . ' soal.'
+                    'message' => "Soal pada bank soal belum mencukupi (baru tersedia {$questions->count()} dari {$jumlahSoal} soal yang diatur guru). Silakan hubungi guru Anda."
                 ], 422);
             }
 
-            /*
-        |--------------------------------------------------------------------------
-        | Buat package
-        |--------------------------------------------------------------------------
-        */
-
             $deadlineAt = null;
-
             if ($activity->durasi_pengerjaan) {
-                $deadlineAt = Carbon::now()
-                    ->addMinutes((int) $activity->durasi_pengerjaan);
+                $deadlineAt = Carbon::now()->addMinutes((int) $activity->durasi_pengerjaan);
             }
 
             $package = ActivityStudentPackage::create([
@@ -554,14 +637,7 @@ class aktivitasController extends Controller
                 'status' => 'in_progress',
             ]);
 
-            /*
-        |--------------------------------------------------------------------------
-        | Simpan soal ke package
-        |--------------------------------------------------------------------------
-        */
-
             foreach ($questions->values() as $index => $question) {
-
                 ActivityStudentQuestion::create([
                     'id_package' => $package->id,
                     'id_question' => $question->id,
@@ -570,18 +646,7 @@ class aktivitasController extends Controller
             }
         }
 
-        /*
-    |--------------------------------------------------------------------------
-    | Package sudah ada
-    |--------------------------------------------------------------------------
-    | Jangan random ulang.
-    |--------------------------------------------------------------------------
-    */
-
-        $packageQuestions = ActivityStudentQuestion::where(
-            'id_package',
-            $package->id
-        )
+        $packageQuestions = ActivityStudentQuestion::where('id_package', $package->id)
             ->orderBy('question_order')
             ->get();
 
@@ -609,30 +674,30 @@ class aktivitasController extends Controller
 
         if ($adaptive) {
 
-    $difficulty = session("activity.$id.difficulty", "sedang");
+            $difficulty = session("activity.$id.difficulty", "sedang");
 
-    $question = $activity->questions()
-        ->where('type', '!=', 'Essay')
-        ->where('difficulty', $difficulty)
-        ->whereNotIn('id', $used)
-        ->inRandomOrder()
-        ->first();
+            $question = $activity->questions()
+                ->where('type', '!=', 'Essay')
+                ->where('difficulty', $difficulty)
+                ->whereNotIn('id', $used)
+                ->inRandomOrder()
+                ->first();
 
-    if (!$question) {
-        $question = $activity->questions()
-            ->where('type', '!=', 'Essay')
-            ->whereNotIn('id', $used)
-            ->inRandomOrder()
-            ->first();
-    }
-} else {
-    // Mode normal urut biasa
-    $question = $activity->questions()
-        ->where('type', '!=', 'Essay')
-        ->orderBy('id')
-        ->skip($index)
-        ->first();
-}
+            if (!$question) {
+                $question = $activity->questions()
+                    ->where('type', '!=', 'Essay')
+                    ->whereNotIn('id', $used)
+                    ->inRandomOrder()
+                    ->first();
+            }
+        } else {
+            // Mode normal urut biasa
+            $question = $activity->questions()
+                ->where('type', '!=', 'Essay')
+                ->orderBy('id')
+                ->skip($index)
+                ->first();
+        }
 
         // Jika benar-benar habis (seharusnya jarang terjadi)
         if (!$question) {
@@ -670,24 +735,24 @@ class aktivitasController extends Controller
         $correct = false;
 
         if ($question->type === 'MultipleChoice') {
-    // Pilihan ganda: Langsung cocokkan huruf (case-insensitive)
-    $correct = strtolower(trim($req->user_answer)) === strtolower(trim($question->MC_answer));
-} else if ($question->type === 'ShortAnswer') {
-    $answersRaw = $question->SA_answer;
-    $answers = is_string($answersRaw) ? json_decode($answersRaw, true) : $answersRaw;
-    if (!is_array($answers)) {
-        $answers = [];
-    }
+            // Pilihan ganda: Langsung cocokkan huruf (case-insensitive)
+            $correct = strtolower(trim($req->user_answer)) === strtolower(trim($question->MC_answer));
+        } else if ($question->type === 'ShortAnswer') {
+            $answersRaw = $question->SA_answer;
+            $answers = is_string($answersRaw) ? json_decode($answersRaw, true) : $answersRaw;
+            if (!is_array($answers)) {
+                $answers = [];
+            }
 
-    // NORMALISASI JAWABAN SISWA
-    $userAnsNormalized = preg_replace('/\s+/', ' ', strtolower(trim($req->user_answer)));
+            // NORMALISASI JAWABAN SISWA
+            $userAnsNormalized = preg_replace('/\s+/', ' ', strtolower(trim($req->user_answer)));
 
-    $keysNormalized = array_map(function ($ans) {
-        return preg_replace('/\s+/', ' ', strtolower(trim($ans)));
-    }, $answers);
+            $keysNormalized = array_map(function ($ans) {
+                return preg_replace('/\s+/', ' ', strtolower(trim($ans)));
+            }, $answers);
 
-    $correct = in_array($userAnsNormalized, $keysNormalized);
-}
+            $correct = in_array($userAnsNormalized, $keysNormalized);
+        }
 
         // ====================================================
         // SIMPAN JAWABAN SISWA KE DATABASE (Update / Insert)
@@ -764,12 +829,12 @@ class aktivitasController extends Controller
         }
 
         return response()->json([
-    'correct' => $correct,
-    'correct_answer' => $question->type === 'MultipleChoice' ? strtoupper($question->MC_answer) : implode(', ', $saOptions),
-    'explanation' => $question->explanation ?? null,
-    'new_level' => session("activity.$id.difficulty"),
-    'streak_correct' => session("activity.$id.streak_correct")
-]);
+            'correct' => $correct,
+            'correct_answer' => $question->type === 'MultipleChoice' ? strtoupper($question->MC_answer) : implode(', ', $saOptions),
+            'explanation' => $question->explanation ?? null,
+            'new_level' => session("activity.$id.difficulty"),
+            'streak_correct' => session("activity.$id.streak_correct")
+        ]);
     }
 
     public function finishTest(Request $req, $id)
@@ -802,10 +867,10 @@ class aktivitasController extends Controller
 
         // Jumlah soal yang dikerjakan
         $jumlahSoal = session("activity.$id.totalQuestions", null);
-if ($jumlahSoal === null) {
-    $jumlahSoal = $activity->questions()->where('type', '!=', 'Essay')->count();
-}
-$jumlahSoal = (int) $jumlahSoal;
+        if ($jumlahSoal === null) {
+            $jumlahSoal = $activity->questions()->where('type', '!=', 'Essay')->count();
+        }
+        $jumlahSoal = (int) $jumlahSoal;
 
         $statusBenar = ($totalCorrect === $jumlahSoal) ? true : false;
 
@@ -880,6 +945,22 @@ $jumlahSoal = (int) $jumlahSoal;
                 'status_benar' => (bool) $activityResult->status_benar,
                 'nilai_akhir' => $activityResult->nilai_akhir,
             ] : null,
+        ]);
+    }
+
+    private function redirectWithAlert(string $message, string $type = 'error')
+    {
+        $swalKey = match ($type) {
+            'success' => 'swal_success',
+            'warning' => 'swal_warning',
+            default   => 'swal_error',
+        };
+
+        return redirect()->route('siswa.aktivitas')->with([
+            'error'   => $type === 'error' ? $message : null,
+            'warning' => $type === 'warning' ? $message : null,
+            'success' => $type === 'success' ? $message : null,
+            $swalKey  => $message,
         ]);
     }
 }

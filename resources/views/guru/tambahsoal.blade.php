@@ -224,6 +224,30 @@
     </div>
 </div>
 
+<div id="flash-success-data"
+    data-message="{{ session('success') }}"
+    data-redirect="{{ route('tampilanSoal') }}">
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const flashEl = document.getElementById('flash-success-data');
+        const successMsg = flashEl ? flashEl.dataset.message : '';
+
+        if (successMsg) {
+            Swal.fire({
+                icon: 'success',
+                title: 'Berhasil!',
+                text: successMsg,
+                confirmButtonColor: '#3b82f6',
+                allowOutsideClick: false
+            }).then(() => {
+                window.location.href = flashEl.dataset.redirect;
+            });
+        }
+    });
+</script>
+
 {{-- SweetAlert2 --}}
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
@@ -297,21 +321,6 @@
                 previewQuestionImage.innerHTML = '';
             }
         });
-
-        @if(session('success'))
-        Swal.fire({
-            icon: 'success',
-            title: 'Berhasil',
-            text: {
-                !!json_encode(session('success')) !!
-            },
-            confirmButtonColor: '#3b82f6',
-            allowOutsideClick: false
-        }).then(() => {
-            window.location.href = '{{ route('
-            tampilanSoal ') }}';
-        });
-        @endif
 
         form.addEventListener('submit', function(e) {
             submitBtn.disabled = true;
